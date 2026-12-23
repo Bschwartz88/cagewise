@@ -2,16 +2,16 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
-## 23 Dec 2026, Claude Code: the owner's second feedback, built locally
-- State: committed on `main`, **not pushed**. 46 unit and 38 browser tests pass.
+## 23 Dec 2026, Claude Code: the owner's second feedback, published
+- State: both feedback rounds were published on 23 Dec 2026 with the owner's OK. 46 unit and 38 browser tests pass.
 - Why not: `src/coach/cannot.ts` gives a reason for every digit hard math rules out of a cell, following the chain through the cage's other cells and neighbouring cages. The coach lists notes to cross off, and a link answers for the other digits. The report behind it (4− cage, R3C5 not 6, R4C5 not 2) was correct advice with no explanation; that board is a test.
 - Wording: headlines say "The R3C3 cell" or "The 56× cage", and the cage odds give an example comparing the cage's share with the cell's.
 - Start: a first visit asks for size and level, and any choice can be made the default (`usual` in `src/prefs.ts`). An unfinished game still reopens. The size and level in the header open the same dialog.
 - Clearing: "Clear cage notes", "Clear all notes" and "Start over", desktop only so far. Undo restores them.
-- Waiting on the owner: publish or not; LM Studio lessons.
+- Waiting on the owner: play the published version; decide on the LM Studio lessons.
 
 ## 23 Dec 2026, Claude Code: the owner's first feedback, built locally
-- State: committed on `main`, **not pushed**, so the published site is still the first version. 43 unit and 36 browser tests pass.
+- State: published later the same day, with the second round. 43 unit and 36 browser tests pass.
 - Coach: answers for the selected cell first, then its cage. Odds now count arrangements in both panels (the owner agreed to change the PRD's formula). Hovering or clicking a percentage shows the working. Notes a placed digit rules out are ignored.
 - Play: Shift+click selects several cells for notes, "All notes" button, notes no longer cleared by placing a digit (setting), row and column numbers outside the grid (desktop only), step highlight can be cleared, coach can be hidden, chime and message when solved.
 - Record: solved games go into the browser's IndexedDB with a summary and full move log; Settings saves them as a CSV. Unfinished games aren't kept. Games made on the local copy and the published site are stored separately.
