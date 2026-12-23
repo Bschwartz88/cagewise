@@ -4,7 +4,7 @@
 - Status: testing
 - Purpose: Number-cage puzzles from 7x7 to 9x9 for Chrome and iPhone, with a coach that shows the odds and warns when a move is a guess.
 - Built with: Claude Code, 22 Dec 2026
-- Last updated: 23 Dec 2026, Claude Code, owner's first feedback built and tested locally, not published
+- Last updated: 23 Dec 2026, Claude Code, owner's second feedback built and tested locally, not published
 - Runtime: node
 - Environment: node_modules (plus a private WebKit for tests in .browsers)
 - Start: _Launchers\Cagewise.bat (opens the published site in Chrome); on the iPhone, https://bschwartz88.github.io/cagewise/

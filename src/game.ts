@@ -30,6 +30,7 @@ export type Action = { /** Play time since the last action, in ms. */ dt?: numbe
   | { type: 'move'; dr: number; dc: number }
   | { type: 'digit'; digit: number; note?: boolean; /** Placing also clears the digit from notes on its lines. */ tidy?: boolean }
   | { type: 'all-notes' }
+  | { type: 'wipe'; /** Notes in the selected cage, all notes, or every digit and note. */ what: 'cage' | 'notes' | 'all' }
   | { type: 'erase' }
   | { type: 'undo' }
   | { type: 'pencil' }
@@ -112,6 +113,13 @@ function step(g: Game, a: Exclude<Action, { type: 'new' }>): Game {
       // A digit goes first; a second press clears the notes under it.
       for (const x of cells) { if (values[x]) values[x] = 0; else notes[x] = 0; }
       return note(change(g, values, notes), { kind: 'clear', cells });
+    }
+    case 'wipe': {
+      const cages = g.puzzle.cages.filter((x) => a.what !== 'cage' || picked(g).some((p) => x.cells.includes(p)));
+      const cells = cages.flatMap((x) => x.cells).filter((x) => g.notes[x] || (a.what === 'all' && g.values[x]));
+      if (!cells.length) return g;
+      const gone = new Set(cells);
+      return note(change(g, a.what === 'all' ? g.values.map(() => 0) : g.values, g.notes.map((m, x) => (gone.has(x) ? 0 : m))), { kind: 'clear', cells });
     }
     case 'undo': {
       const last = g.past.at(-1);

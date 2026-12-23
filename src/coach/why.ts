@@ -48,5 +48,5 @@ export function explain(n: number, a: Analysis, digit: number, cell?: Cell): Why
     } else if (share > 0 && share < 1) lines.push(`No other cell's notes compete with the rows that count here, but they do with the others, which moves the share.`);
     lines.push(`Adding up the rows with ${digit}, then all rows: ${round(sum(live.filter((r) => r.hit)))} ÷ ${round(sum(live))} = ${percent(share)}.`);
   }
-  return { title: at >= 0 ? `Why ${digit} in ${cellName(n, cell!)}` : `Why ${digit} in this cage`, answer: percent(share), lines, rows, weighted };
+  return { title: at >= 0 ? `Why ${digit} in ${cellName(n, cell!)}` : `Why ${digit} anywhere in this cage`, answer: percent(share), lines, rows, weighted };
 }

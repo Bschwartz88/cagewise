@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeCage, liveNotes, percent } from '../src/coach/analyze';
 import { cellAnswer } from '../src/coach/cell';
 import { explain } from '../src/coach/why';
+import { whyNot, wrongNotes } from '../src/coach/cannot';
 import { nextStep } from '../src/coach/next';
 import { generatePuzzle } from '../src/generator/generate';
 import { boardOf, gridOf } from './helpers';
@@ -111,7 +112,7 @@ describe('verdicts', () => {
     const lean = analyzeCage(gridOf(9, ['×', 72, [1, 1], [1, 2], [1, 3]]), boardOf(9), 0); // 189 249 346
     expect(lean.hardCombos).toEqual([[1, 8, 9], [2, 4, 9], [3, 4, 6]]);
     expect(lean.verdict).toBe('lean');
-    expect(lean.headline).toBe('Leans toward 4 and 9');
+    expect(lean.headline).toBe('The 72× cage leans toward 4 and 9');
     expect(says(lean)).toContain('Out of 18 valid arrangements for this 72× cage, 4 appears in 12 (66.7%).');
     expect(says(lean)).toMatch(/still a guess/);
   });
@@ -125,10 +126,10 @@ describe('the bent 28× cage', () => {
   const a = analyzeCage(g, b, 0);
   const [r6c6, r6c7, r7c7] = g.cages[0].cells;
   it('answers for the selected cell, so each cell reads differently', () => {
-    expect(cellAnswer(7, a, r7c7)).toMatchObject({ tag: 'Not settled', headline: 'R7C7 can be 2, 4 or 7' });
-    expect(cellAnswer(7, a, r6c6).headline).toBe('R6C6 can be 1, 2, 4 or 7');
-    expect(cellAnswer(7, a, r6c7).headline).toBe('R6C7 can be 1, 4 or 7');
-    expect(a.headline).toBe('This cage must contain 7');
+    expect(cellAnswer(7, a, r7c7)).toMatchObject({ tag: 'Not settled', headline: 'The R7C7 cell can be 2, 4 or 7' });
+    expect(cellAnswer(7, a, r6c6).headline).toBe('The R6C6 cell can be 1, 2, 4 or 7');
+    expect(cellAnswer(7, a, r6c7).headline).toBe('The R6C7 cell can be 1, 4 or 7');
+    expect(a.headline).toBe('The 28× cage needs a 7 in one of its 3 open cells');
     expect(a.detail).toContain('for the cage as a whole');
   });
   it('gives a digit the same odds in both panels', () => {
@@ -151,14 +152,34 @@ describe('the bent 28× cage', () => {
   });
 });
 
+// The owner's second board: the advice was right, but nothing on screen explained it.
+describe('why a digit is not on offer', () => {
+  const g = gridOf(7, ['-', 4, [3, 5], [4, 5]], ['×', 56, [3, 3], [4, 3], [4, 4]]);
+  const b = boardOf(7, [[1, 6, 6], [1, 7, 7], [2, 7, 4], [3, 6, 2], [3, 7, 5], [4, 6, 3], [7, 6, 5], [7, 7, 2]],
+    [[3, 5, [1, 3, 6]], [4, 5, [2, 5, 7]], [3, 3, [4, 7]], [4, 3, [2, 4, 7]], [4, 4, [2, 4, 7]]]);
+  const a = analyzeCage(g, b, 0);
+  const [r3c5, r4c5] = g.cages[0].cells;
+  const two = "The 56× cage at R3C3 can only be {2, 4, 7}. Its 2 can't be in R3C3, because Row 3 already has a 2 at R3C6. So its 2 must be in Row 4, and no other cell there can be 2.";
+  it('follows the whole chain', () => {
+    expect(whyNot(7, a, r4c5, 2)).toBe(two);
+    expect(whyNot(7, a, r3c5, 6)).toBe(`A 6 in R3C5 needs a 2 in R4C5, but R4C5 can't be 2. ${two}`);
+    expect(whyNot(7, a, r3c5, 7)).toBe("A 7 in R3C5 needs a 3 in R4C5, but R4C5 can't be 3. Row 4 already has a 3, at R4C6.");
+    expect(whyNot(7, a, r3c5, 4)).toBe('No combination that makes 4− has a 4.');
+    expect(whyNot(7, a, r3c5, 1)).toBeNull();
+  });
+  it('lists the notes to cross off, the selected cell first', () => {
+    expect(wrongNotes(7, a, b.notes, r4c5).map((w) => [w.cell, w.digit])).toEqual([[r4c5, 2], [r3c5, 6]]);
+  });
+});
+
 describe('cell answers', () => {
   const g = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
   const say = (b: ReturnType<typeof boardOf>) => cellAnswer(7, analyzeCage(g, b, 0), 0);
   it('separates proof from notes', () => {
-    expect(say(boardOf(7, [[5, 1, 5]]))).toMatchObject({ tone: 'sure', headline: 'R1C1 is 7' });
-    expect(say(boardOf(7, [], [[1, 1, [7]]]))).toMatchObject({ tone: 'if', headline: 'R1C1 is 7' });
+    expect(say(boardOf(7, [[5, 1, 5]]))).toMatchObject({ tone: 'sure', headline: 'The R1C1 cell is 7' });
+    expect(say(boardOf(7, [], [[1, 1, [7]]]))).toMatchObject({ tone: 'if', headline: 'The R1C1 cell is 7' });
     expect(say(boardOf(7, [], [[1, 1, [3]]])).tone).toBe('bad');
-    expect(say(boardOf(7, [[1, 1, 5]])).headline).toBe('R1C1 holds 5');
+    expect(say(boardOf(7, [[1, 1, 5]])).headline).toBe('The R1C1 cell holds 5');
   });
 });
 
@@ -186,6 +207,11 @@ describe('on real puzzles', () => {
         for (const c of p.cages) {
           const a = analyzeCage(p, b, c.id);
           expect(a.verdict).not.toBe('broken');
+          for (const x of a.cells) if (!x.placed) for (let d = 1; d <= p.n; d++) {
+            const why = whyNot(p.n, a, x.cell, d);
+            // Every digit ruled out has a reason, and the right one is never ruled out.
+            if ((why === null) !== ((x.hardMask & (1 << d)) !== 0) || (why && d === p.solution[x.cell])) throw new Error(`${p.id}: ${d} in cell ${x.cell}: ${why}`);
+          }
           if (a.verdict === 'forced') for (const m of a.moves) expect(m.digit).toBe(p.solution[m.cell]);
         }
         const step = nextStep(p, b);
@@ -202,7 +228,7 @@ describe('on real puzzles', () => {
         }
       }
     }
-  });
+  }, 30_000);
   it('analyses any cage in under 5 ms once warm', () => {
     const p = puzzles[2];
     const b = boardOf(9, [], [[1, 1, [1, 2]], [1, 2, [1, 2]], [5, 5, [3, 4, 5]]]);

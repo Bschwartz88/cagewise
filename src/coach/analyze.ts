@@ -43,6 +43,9 @@ export interface Fit {
 /** Another cell's notes compete for a digit this cage could use. */
 export interface Claim { cell: Cell; digit: number; rival: Cell; mask: number }
 
+/** A digit an open cell can't hold because of something outside its cage. */
+export interface Bar { cell: Cell; digit: number; reason: string }
+
 export interface Analysis {
   cage: Cage;
   verdict: Verdict;
@@ -55,6 +58,7 @@ export interface Analysis {
   /** Every arrangement hard math allows. Both odds panels are counted from this one list. */
   fits: Fit[];
   claims: Claim[];
+  bars: Bar[];
   odds: DigitOdds[];
   cells: CellOdds[];
   moves: { cell: Cell; digit: number }[];
@@ -89,6 +93,24 @@ function placedFits({ n }: Grid, { values }: Board, cage: Cage): number[][] {
 export const liveNotes = (n: number, { values, notes }: Board): number[] =>
   notes.map((m, c) => (m && !values[c] ? peers(n, c).reduce((x, p) => (values[p] ? x & ~bit(values[p]) : x), m) : 0));
 
+/** Spells out why another cage is certain to use a digit in a line. */
+function claimReason({ n }: Grid, { values }: Board, other: Cage, fits: number[][], line: number, d: number): string {
+  if (other.cells.length === 1) return `${cellName(n, other.cells[0])} is a single-cell cage worth ${d}, which uses up the ${d} in ${lineName(n, line)}.`;
+  const place = cagePlace(n, other);
+  const combos = distinctCombos(fits);
+  const open = combos.length === 1 ? `${place[0].toUpperCase() + place.slice(1)} can only be ${braces(combos[0])}.`
+    : combos.length <= 3 ? `${place[0].toUpperCase() + place.slice(1)} can only be ${joinWords(combos.map(braces), 'or')}, so it needs a ${d}.`
+    : `Every combination left for ${place} has a ${d}.`;
+  const elsewhere = other.cells.flatMap((c, k) => {
+    if (values[c] || linesOf(n, c).includes(line) || !arrangements(n, other).some((a) => a[k] === d)) return [];
+    const by = peers(n, c).find((p) => values[p] === d);
+    if (by === undefined) return [`It can't put the ${d} in ${cellName(n, c)}, because no arrangement left allows that.`];
+    const shared = linesOf(n, by).find((l) => linesOf(n, c).includes(l))!;
+    return [`Its ${d} can't be in ${cellName(n, c)}, because ${lineName(n, shared)} already has a ${d} at ${cellName(n, by)}.`];
+  });
+  return [open, ...elsewhere, `So its ${d} must be in ${lineName(n, line)}, and no other cell there can be ${d}.`].join(' ');
+}
+
 const unionAt = (fits: number[][], k: number) => fits.reduce((m, a) => m | bit(a[k]), 0);
 
 export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis {
@@ -121,6 +143,12 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
   if (open.length && before.length && before.length < allCombos.length)
     hard.push(`${joinWords(filledHere)} ${filledHere.length === 1 ? 'is' : 'are'} placed in this cage, which leaves ${before.length === 1 ? `only ${braces(before[0])}` : `${before.length} of ${allCombos.length} combinations`}.`);
   let fits = placedFits(grid, board, cage);
+  const bars: Bar[] = open.flatMap((k) => Array.from({ length: n }, (_, i) => i + 1).flatMap((digit) => {
+    const by = peers(n, cells[k]).find((p) => values[p] === digit && !cells.includes(p));
+    if (by === undefined) return [];
+    const shared = linesOf(n, by).find((l) => linesOf(n, cells[k]).includes(l))!;
+    return [{ cell: cells[k], digit, reason: `${lineName(n, shared)} already has a ${digit}, at ${cellName(n, by)}.` }];
+  }));
   const possibleBefore = open.map((k) => unionAt(base, k));
   for (let d = 1; d <= n; d++) {
     const at = open.filter((_, i) => has(possibleBefore[i], d));
@@ -147,6 +175,10 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
         const at = open.filter((k) => linesOf(n, cells[k]).includes(line));
         const cut = mask & ~filled & at.reduce((m, k) => m | unionAt(fits, k), 0);
         if (!cut) continue;
+        for (const digit of digits(cut)) {
+          const reason = claimReason(grid, board, other, otherFits, line, digit);
+          bars.push(...at.map((k) => ({ cell: cells[k], digit, reason })));
+        }
         fits = fits.filter((a) => at.every((k) => !has(cut, a[k])));
         const ds = digits(mask & ~filled);
         const where = cagePlace(n, other);
@@ -251,7 +283,7 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
       : `The other digits are contested more, so ${o.digit} still rises from ${percent(was)} to ${percent(o.leaning)}.`}`);
   }
 
-  const out = { cage, allCombos, hardCombos, notesCombos, fits: fitList, claims, odds, cells: cellOdds, hard, fromNotes, leans, usesNotes };
+  const out = { cage, allCombos, hardCombos, notesCombos, fits: fitList, claims, bars, odds, cells: cellOdds, hard, fromNotes, leans, usesNotes };
   const say = (verdict: Verdict, headline: string, detail: string, moves: Analysis['moves'] = []): Analysis => ({ ...out, verdict, headline, detail, moves });
 
   // Verdict, strongest first.
@@ -278,10 +310,11 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
     return say('notes-clash', 'Your notes leave no combination', `Hard math still allows ${plural(hardCombos.length, 'combination')}, so a note in this cage or on its lines is missing a digit.`);
   const forcedNotes = forcedIn(noteFits);
   if (forcedNotes.length) return say('forced-notes', `Place ${moveText(forcedNotes)}`, 'This rests on your pencil marks, not on hard math alone.', forcedNotes);
+  const somewhere = (ds: number[]) => `The ${label} cage needs ${ds.length === 1 ? `a ${ds[0]} in one of` : `${joinWords(ds)} among`} its ${open.length} open cells`;
   const sure = surelyIn(hardFits);
-  if (sure.length) return say('digits', `This cage must contain ${joinWords(sure)}`, `That is certain for the cage as a whole. Which of its ${open.length} open cells ${sure.length === 1 ? `holds the ${sure[0]}` : 'holds which digit'} isn't settled yet, so there is nothing to place.`);
+  if (sure.length) return say('digits', somewhere(sure), `That is certain for the cage as a whole, not for any one cell. Which of its ${open.length} open cells ${sure.length === 1 ? `holds the ${sure[0]}` : 'holds which digit'} isn't settled yet, so there is nothing to place.`);
   const sureNotes = surelyIn(noteFits);
-  if (sureNotes.length) return say('digits-notes', `This cage must contain ${joinWords(sureNotes)}`, 'The digits follow from your pencil marks. Their order is still open.');
+  if (sureNotes.length) return say('digits-notes', somewhere(sureNotes), 'That follows from your pencil marks. It is about the cage, not any one cell: which cell holds which digit is still open.');
 
   const ranked = [...odds].sort((a, b) => b.leaning - a.leaning);
   const leaders = ranked.filter((o) => o.leaning >= LEAN_SHARE);
@@ -292,7 +325,7 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
     const evidence = usesNotes
       ? `${top.digit} stands at ${percent(top.leaning)} with your notes counted (${percent(top.hard)} on hard math).`
       : `Out of ${hardFits.length} valid arrangements for this ${label} cage, ${top.digit} appears in ${top.hits} (${percent(top.hard)}).`;
-    return say('lean', `Leans toward ${joinWords(hits)}`, `${evidence} A lean isn't proof: placing it now is still a guess.`);
+    return say('lean', `The ${label} cage leans toward ${joinWords(hits)}`, `${evidence} A lean isn't proof: placing it now is still a guess.`);
   }
 
   const openIn = (line: number) => lineCells(n, line).filter((c) => !values[c] && !cells.includes(c)).length;

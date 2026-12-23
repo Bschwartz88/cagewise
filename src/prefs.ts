@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { GridSize, Level } from './engine/types';
 
 export interface Prefs {
   /** Placing a digit clears it from the notes on its row and column. */
@@ -6,8 +7,10 @@ export interface Prefs {
   sound: boolean;
   /** Desktop only: the coach panel is showing. */
   coach: boolean;
+  /** The size and level the player wants picked by default; null until they choose. */
+  usual: { n: GridSize; level: Level } | null;
 }
-const defaults: Prefs = { tidy: false, sound: true, coach: true };
+const defaults: Prefs = { tidy: false, sound: true, coach: true, usual: null };
 const KEY = 'cagewise.prefs.v1';
 
 export function usePrefs() {

@@ -9,9 +9,9 @@ export interface CellAnswer { tone: 'sure' | 'if' | 'open' | 'bad'; tag: string;
 /** What the coach can say about one cell, as opposed to its whole cage. */
 export function cellAnswer(n: number, a: Analysis, cell: Cell): CellAnswer {
   const c = a.cells.find((x) => x.cell === cell)!;
-  const name = cellName(n, cell);
+  const name = `The ${cellName(n, cell)} cell`;
   if (c.placed) return { tone: 'open', tag: 'Filled in', headline: `${name} holds ${c.placed}`, detail: 'Check compares it with the solution.' };
-  if (!c.hardMask) return { tone: 'bad', tag: 'Something is wrong', headline: `Nothing fits ${name}`, detail: 'A digit already on the board must be wrong.' };
+  if (!c.hardMask) return { tone: 'bad', tag: 'Something is wrong', headline: `Nothing fits the ${cellName(n, cell)} cell`, detail: 'A digit already on the board must be wrong.' };
   if (count(c.hardMask) === 1)
     return { tone: 'sure', tag: 'Certain', headline: `${name} is ${only(c.hardMask)}`, detail: 'Hard math: no other digit fits this cell.' };
   const hard = digits(c.hardMask);

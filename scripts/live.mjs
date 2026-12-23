@@ -12,8 +12,7 @@ const run = async (name, type, launch, options) => {
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('request', (r) => hosts.add(new URL(r.url()).host));
   await p.goto(url);
-  await p.getByRole('grid').waitFor();
-  await p.getByRole('button', { name: 'New puzzle' }).click();
+  await p.getByRole('heading', { name: 'Choose your first puzzle' }).waitFor(); // a blank profile is a first visit
   await p.getByText('9×9', { exact: true }).click();
   await p.getByText('Hard', { exact: true }).click();
   const t = Date.now();

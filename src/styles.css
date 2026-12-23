@@ -47,10 +47,12 @@
   .boot h1 { font-size: 24px; font-weight: 650; }
 
   /* The board never outgrows its column or the space the bars and pad leave. */
-  .play { @apply grid min-h-0 min-w-0 justify-center; padding: 16px 24px; grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-columns: min(100%, calc(100dvh - 272px)); }
+  .play { @apply grid min-h-0 min-w-0 justify-center; padding: 16px 24px; grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-columns: min(100%, calc(100dvh - 282px)); }
   .top { @apply flex items-center gap-2 pb-3; }
   .top h1 { @apply flex items-center gap-2.5; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
-  .scope { @apply mr-auto pl-2; color: var(--muted); }
+  .scope { @apply mr-auto inline-flex items-center gap-1.5 whitespace-nowrap; height: 36px; padding: 0 8px; border-radius: 6px; color: var(--muted); }
+  .scope::after { content: ''; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .scope:hover { background: var(--raised); color: var(--text); }
   .stage { @apply relative self-start; transition: transform 0.24s ease-out; width: 100%; aspect-ratio: 1; container-type: inline-size; }
   /* Row and column numbers sit outside the grid. */
   .ruled { @apply grid self-start; grid-template: 22px auto / 26px minmax(0, 1fr); }
@@ -59,7 +61,10 @@
   .ruler.down { grid-row: 2; grid-auto-rows: 1fr; align-items: center; }
   .ruler .on { color: var(--text); font-weight: 650; }
   .veil { @apply absolute inset-0; background: var(--ground); opacity: 0.7; }
-  .status { @apply pt-2; color: var(--muted); font-size: 14px; }
+  .under { @apply flex items-center gap-1.5 pt-2; min-height: 38px; }
+  .btn.small { height: 30px; padding: 0 9px; font-size: 13px; }
+  .btn:disabled { color: var(--muted); background: var(--raised); }
+  .status { @apply mr-auto; color: var(--muted); font-size: 14px; }
   .status.good { color: var(--good); font-weight: 600; }
   .status.bad { color: var(--bad); }
   .keys { @apply pt-2; color: var(--muted); font-size: 13px; }
@@ -125,7 +130,7 @@
   .coach h2 span { @apply ml-1 whitespace-nowrap; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
   .coach h3 { @apply pb-2; font-size: 15px; font-weight: 600; }
   .row-head { @apply flex items-baseline justify-between gap-3; }
-  .key { @apply flex gap-3; font-size: 13px; color: var(--muted); }
+  .key { @apply flex shrink-0 gap-3 whitespace-nowrap; font-size: 13px; color: var(--muted); }
   .key span { @apply inline-flex items-center gap-1.5; }
   .k-hard { width: 2px; height: 12px; background: var(--text); }
   .k-notes { width: 12px; height: 8px; background: var(--bar); }
@@ -209,6 +214,13 @@
   .actions { @apply grid grid-cols-2 gap-2; }
   .actions .btn { height: 44px; }
 
+  .keep { @apply flex items-center gap-3; }
+  .keep input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .actions .btn:only-child { @apply col-span-2; }
+  .reasons b { font-weight: 650; }
+  .whynot { @apply flex flex-col items-start; }
+  .whynot .link { @apply text-left; padding-bottom: 6px; }
+
   .switches { @apply flex flex-col gap-4; }
   .switches label { @apply flex items-start gap-3; }
   .switches input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
@@ -229,7 +241,8 @@
     .top { @apply relative z-[5]; height: 52px; padding: 4px 0; gap: 6px; background: var(--ground); }
     .top .btn, .top .icon-btn { height: 44px; padding: 0 10px; }
     .top .icon-btn { width: 44px; padding: 0; }
-    .scope { padding-left: 0; font-size: 14px; white-space: nowrap; }
+    .scope { height: 44px; padding: 0 4px; font-size: 14px; }
+    .under { @apply block p-0; min-height: 0; }
     .status { padding: 8px; }
     /* Two full rows: 4 + 3 and erase, or 5 + 3 or 4 and erase. */
     .pad { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }

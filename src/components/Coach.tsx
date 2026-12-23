@@ -2,9 +2,12 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEven
 import { createPortal } from 'react-dom';
 import { cageLabel, cellName, colOf, rowOf } from '../engine/lines';
 import { comboKey } from '../engine/tuples';
+import { digits, fullMask } from '../engine/bits';
+import { joinWords } from '../engine/logic';
 import type { Cell } from '../engine/types';
 import { percent, type Analysis } from '../coach/analyze';
 import { cellAnswer } from '../coach/cell';
+import { whyNot, wrongNotes } from '../coach/cannot';
 import { explain } from '../coach/why';
 
 /** Which percentage is being explained; no cell means the cage as a whole. */
@@ -85,11 +88,41 @@ function Lines({ title, items }: { title: string; items: string[] }) {
   );
 }
 
+const NOTE_CAP = 4;
+
+/** Why a digit the player may expect isn't on offer. */
+function WhyNot({ n, a, cell, notes }: { n: number; a: Analysis; cell: Cell; notes: readonly number[] }) {
+  const [all, setAll] = useState(false);
+  const [rest, setRest] = useState(false);
+  const wrong = wrongNotes(n, a, notes, cell);
+  const me = a.cells.find((c) => c.cell === cell)!;
+  const others = me.placed || !me.hardMask ? [] : digits(fullMask(n) & ~me.hardMask & ~notes[cell])
+    .flatMap((digit) => { const reason = whyNot(n, a, cell, digit); return reason ? [{ digit, reason }] : []; });
+  if (!wrong.length && !others.length) return null;
+  return (
+    <section className="whynot" aria-label="Why not">
+      {wrong.length > 0 && (
+        <>
+          <h3>Notes to cross off in this cage</h3>
+          <ul className="reasons">{(all ? wrong : wrong.slice(0, NOTE_CAP)).map((w) => <li key={`${w.cell}:${w.digit}`}><b>{w.digit} in {cellName(n, w.cell)}.</b> {w.reason}</li>)}</ul>
+          {wrong.length > NOTE_CAP && <button type="button" className="link" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${wrong.length}`}</button>}
+        </>
+      )}
+      {others.length > 0 && (
+        <>
+          <button type="button" className="link" aria-expanded={rest} onClick={() => setRest(!rest)}>Why can't {cellName(n, cell)} be {joinWords(others.map((o) => o.digit), 'or')}?</button>
+          {rest && <ul className="reasons">{others.map((o) => <li key={o.digit}><b>{o.digit}.</b> {o.reason}</li>)}</ul>}
+        </>
+      )}
+    </section>
+  );
+}
+
 const COMBO_CAP = 24;
 
-interface CoachProps { n: number; a: Analysis; cell: Cell; step: string | null; onStep: () => void; onStepDone: () => void }
+interface CoachProps { n: number; a: Analysis; cell: Cell; notes: readonly number[]; step: string | null; onStep: () => void; onStepDone: () => void }
 
-export function Coach({ n, a, cell, step, onStep, onStepDone }: CoachProps) {
+export function Coach({ n, a, cell, notes, step, onStep, onStepDone }: CoachProps) {
   const [pin, setPin] = useState<Asking | null>(null);
   const [hover, setHover] = useState<Asking | null>(null);
   const same = (x: Ask | undefined, y: Ask) => x?.digit === y.digit && x.cell === y.cell;
@@ -117,6 +150,11 @@ export function Coach({ n, a, cell, step, onStep, onStepDone }: CoachProps) {
   const k = a.cage.cells.length;
   const openCells = a.cells.filter((c) => !c.placed).length;
   const cage = `${cageLabel(a.cage)} cage`;
+  // The digit whose two percentages differ most shows best what each panel measures.
+  const own = a.cells.find((c) => c.cell === cell)!;
+  const gap = (own.placed ? [] : a.odds)
+    .map((o) => ({ digit: o.digit, own: own.odds.find((x) => x.digit === o.digit)?.p ?? 0, whole: o.leaning }))
+    .reduce<{ digit: number; own: number; whole: number } | null>((x, y) => (y.whole - y.own > (x ? x.whole - x.own : 0.005) ? y : x), null);
 
   return (
     <div className="coach">
@@ -147,12 +185,15 @@ export function Coach({ n, a, cell, step, onStep, onStepDone }: CoachProps) {
         </section>
       )}
 
+      {k > 1 && <WhyNot key={cell} n={n} a={a} cell={cell} notes={notes} />}
+
       {k > 1 && openCells > 0 && a.hardCombos.length > 0 && (
         <section>
           <div className="row-head">
-            <h3>Digits in the whole cage</h3>
+            <h3>Odds for the whole cage</h3>
             {a.usesNotes && a.notesCombos.length > 0 && <p className="key"><span><i className="k-hard" />Hard math</span><span><i className="k-notes" />With your notes</span></p>}
           </div>
+          <p className="hint-line">The chance that a digit is in any of the cage's open cells.{gap && <> For example, {gap.digit} is somewhere in this cage {percent(gap.whole)} of the time, but in the {cellName(n, cell)} cell itself {gap.own ? `only ${percent(Math.round(gap.own * 100) / 100)}` : 'never'}.</>}</p>
           <p className="note hint-line">Share of the {a.fits.length} possible arrangement{a.fits.length === 1 ? '' : 's'} that use each digit. Point at a number to see why, or click to keep it open.</p>
           <ol className="odds">
             {a.odds.map((o) => {
@@ -176,7 +217,7 @@ export function Coach({ n, a, cell, step, onStep, onStepDone }: CoachProps) {
         </section>
       )}
 
-      {openCells > 0 && k > 1 && a.hardCombos.length > 0 && <section><h3>Cell by cell</h3><Shape n={n} a={a} cell={cell} bind={bind} /></section>}
+      {openCells > 0 && k > 1 && a.hardCombos.length > 0 && <section><h3>Odds for each cell</h3><p className="hint-line">The chance that a digit is in that exact cell.</p><Shape n={n} a={a} cell={cell} bind={bind} /></section>}
 
       {k > 1 && (
         <section>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { analyzeCage } from './coach/analyze';
+import { whyNot } from './coach/cannot';
 import { nextStep } from './coach/next';
 import { cellName } from './engine/lines';
 import { joinWords } from './engine/logic';
@@ -85,7 +86,11 @@ export default function App() {
     w.postMessage({ n, level });
   }, []);
 
-  useEffect(() => { if (!game) start(7, 'easy'); return () => worker.current?.terminate(); }, []); // eslint-disable-line
+  useEffect(() => () => worker.current?.terminate(), []);
+  const choose = (n: GridSize, level: Level, makeUsual: boolean) => {
+    if (makeUsual) setPrefs({ usual: { n, level } });
+    start(n, level);
+  };
   useEffect(() => { if (game) save(game); }, [game]);
 
   const canNote = !!game && noting(game);
@@ -168,19 +173,27 @@ export default function App() {
     const place = s.place ? ` That settles ${cellName(n, s.place.cell)}: place ${s.place.digit}.`
       : off.length ? ` Cross off ${joinWords(off)}.` : ' That is worth adding to your notes.';
     dispatch({ type: 'select', cell: s.place?.cell ?? (s.cage ?? { cells: s.because }).cells[0] });
-    setStep({ text: s.text + place, cells: [...s.because, ...s.crossOff.map((x) => x.cell), ...(s.place ? [s.place.cell] : [])], board: game.values });
+    // A crossed-off note gets its full reason when hard math alone gives one.
+    const x = s.technique === 'cage' || s.technique === 'claim' ? s.crossOff[0] : undefined;
+    const home = x && game.puzzle.cages.find((c) => c.cells.includes(x.cell))!;
+    const why = x && whyNot(n, analyzeCage(game.puzzle, game, home!.id), x.cell, x.digits[0]);
+    setStep({ text: `${s.text}${why ? ` Why not ${x!.digits[0]} in ${cellName(n, x!.cell)}? ${why}` : ''}${place}`, cells: [...s.because, ...s.crossOff.map((x) => x.cell), ...(s.place ? [s.place.cell] : [])], board: game.values });
   };
 
-  if (!game || !analysis) return <main className="boot"><Mark size={36} /><h1>Cagewise</h1><p role="status">{making}</p></main>;
+  if (!game || !analysis) return <main className="boot"><Mark size={36} /><h1>Cagewise</h1><p role="status">{making}</p>
+    <NewPuzzle open={!making} first n={prefs.usual?.n ?? 7} level={prefs.usual?.level ?? 'easy'} usual={prefs.usual} replacing={false} onClose={() => { if (!making) start(prefs.usual?.n ?? 7, prefs.usual?.level ?? 'easy'); }} onStart={choose} />
+  </main>;
   const { puzzle } = game;
   const filled = game.values.filter(Boolean).length;
+  const noted = game.notes.some(Boolean);
+  const cageNoted = puzzle.cages.some((c) => c.cells.some((x) => game.notes[x]) && [game.selected, ...game.extra].some((x) => c.cells.includes(x)));
   const message = making ?? (done ? 'Solved. Every digit is right.'
     : game.checked ? (game.wrong.length ? `${game.wrong.length} wrong digit${game.wrong.length === 1 ? '' : 's'}, underlined on the board.` : filled ? 'No mistakes so far.' : 'Nothing is placed yet.')
     : bad.cells.size ? 'A digit repeats in its row or column.'
     : bad.cages.size ? 'A full cage misses its target.'
     : game.extra.length ? `${game.extra.length + 1} cells selected. Digits go in as notes.`
     : `${filled} of ${puzzle.n ** 2} placed`);
-  const coach = <Coach key={analysis.cage.id} n={puzzle.n} a={analysis} cell={game.selected} step={live?.text ?? null} onStep={showStep} onStepDone={() => setStep(null)} />;
+  const coach = <Coach key={analysis.cage.id} n={puzzle.n} a={analysis} cell={game.selected} notes={game.notes} step={live?.text ?? null} onStep={showStep} onStepDone={() => setStep(null)} />;
   const marks = Array.from({ length: puzzle.n }, (_, i) => i);
   const at = [Math.floor(game.selected / puzzle.n), game.selected % puzzle.n];
 
@@ -189,7 +202,7 @@ export default function App() {
       <main className="play">
         <header className="top">
           <h1><Mark /><span>Cagewise</span></h1>
-          <p className="scope">{puzzle.n}×{puzzle.n} {name(puzzle.level)}</p>
+          <button type="button" className="scope" title="Change size or level" aria-label={`${puzzle.n}×${puzzle.n} ${name(puzzle.level)}. Change size or level`} onClick={() => setDialog('new')}>{puzzle.n}×{puzzle.n} {name(puzzle.level)}</button>
           <button type="button" className="icon-btn" onClick={nextTheme} aria-label={`Theme: ${theme}. Change theme`} title={`Theme: ${theme}`}><Icon name="theme" /></button>
           <button type="button" className="icon-btn" onClick={() => setDialog('settings')} aria-label="Settings" title="Settings"><Icon name="settings" /></button>
           {isWide && <button type="button" className="btn" title="C" onClick={() => setPrefs({ coach: !prefs.coach })}>{prefs.coach ? 'Hide coach' : 'Show coach'}</button>}
@@ -205,13 +218,20 @@ export default function App() {
             {win && !making && <Win {...cheer(win)} time={clock(win.seconds)} r={win} saveFailed={saveFailed} onClose={() => setWin(null)} onNew={() => setDialog('new')} />}
           </div>
         </div>
+        <div className="under">
         <p className={`status ${done ? 'good' : ''} ${game.wrong.length || bad.cells.size || bad.cages.size ? 'bad' : ''}`} role="status">{message}</p>
+        {isWide && <>
+          <button type="button" className="btn small" title="Undo brings them back" disabled={!cageNoted} onClick={() => dispatch({ type: 'wipe', what: 'cage' })}>Clear cage notes</button>
+          <button type="button" className="btn small" title="Undo brings them back" disabled={!noted} onClick={() => dispatch({ type: 'wipe', what: 'notes' })}>Clear all notes</button>
+          <button type="button" className="btn small" title="Clears every digit and note. Undo brings them back" disabled={!noted && !filled} onClick={() => dispatch({ type: 'wipe', what: 'all' })}>Start over</button>
+        </>}
+        </div>
         <Pad game={game} dispatch={dispatch} onAnalyze={isWide ? undefined : openCoach} />
         {isWide && <p className="keys">Arrows move. 1–{puzzle.n} places, Shift+number adds a note. Shift+click selects several cells. P pencil, A all notes, Backspace clears, C coach.</p>}
       </main>
       {isWide ? prefs.coach && <aside className="side" aria-label="Coach">{coach}</aside> : <Drawer open={drawer} onClose={() => setDrawer(false)}>{coach}</Drawer>}
       <Settings open={dialog === 'settings'} prefs={prefs} onChange={setPrefs} onClose={() => setDialog(null)} />
-      <NewPuzzle open={dialog === 'new'} n={puzzle.n} level={puzzle.level} replacing={filled > 0 && !done} onClose={() => setDialog(null)} onStart={start} />
+      <NewPuzzle open={dialog === 'new'} n={prefs.usual?.n ?? puzzle.n} level={prefs.usual?.level ?? puzzle.level} usual={prefs.usual} replacing={filled > 0 && !done} onClose={() => setDialog(null)} onStart={choose} />
     </div>
   );
 }

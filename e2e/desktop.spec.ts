@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import type { Op, Puzzle } from '../src/engine/types';
+import type { Game } from '../src/game';
 import { cell, open, puzzle } from './setup';
 
 const p = puzzle(7, 'easy', 3);
@@ -67,11 +69,11 @@ test('shift+click selects cells that take notes together, and All notes fills th
   await page.keyboard.press('7');
   await page.keyboard.press('5');
   for (const i of [8, 9]) await expect(cell(page, i)).toHaveAccessibleName(/notes 5 7/);
-  await page.getByRole('button', { name: 'All notes' }).click();
+  await page.getByRole('button', { name: 'All notes', exact: true }).click();
   for (const i of [8, 9]) await expect(cell(page, i)).toHaveAccessibleName(/notes 1 2 3 4 5 6 7/);
   await page.keyboard.press('Escape');
   await expect(cell(page, 9)).toHaveAttribute('aria-selected', 'false');
-  await expect(page.getByRole('button', { name: 'All notes' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'All notes', exact: true })).toBeDisabled();
 });
 
 test('placing a digit leaves other notes alone unless the setting is on', async ({ page }) => {
@@ -158,20 +160,59 @@ test('solving celebrates once, saves the game and exports it', async ({ page }) 
 
 test('makes a new hard 9x9 and works offline after the first visit', async ({ page, context }) => {
   test.setTimeout(60000);
-  await page.goto('./');
-  await page.getByRole('grid').waitFor();
-  await page.getByRole('button', { name: 'New puzzle' }).click();
+  await page.goto('./'); // a first visit asks what to play
+  await expect(page.getByRole('heading', { name: 'Choose your first puzzle' })).toBeVisible();
   await page.getByText('9×9', { exact: true }).click();
   await page.getByText('Hard', { exact: true }).click();
+  await expect(page.getByLabel('Make 9×9 Hard my default')).toBeChecked();
   await page.getByRole('button', { name: 'Start puzzle' }).click();
   await expect(page.locator('.scope')).toHaveText('9×9 Hard', { timeout: 40000 });
   await expect(page.getByRole('gridcell')).toHaveCount(81);
+  await page.locator('.scope').click(); // the size and level open the same dialog
+  await expect(page.getByText('This is your default.')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('.scope')).toHaveText('9×9 Hard');
+});
+
+test('leaving the first choice still starts a puzzle', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('heading', { name: 'Choose your first puzzle' }).waitFor();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.scope')).toHaveText('7×7 Easy');
+});
+
+// The owner's board of the second feedback, with the rest of the grid in single cells.
+const chain = (): [Puzzle, Partial<Game>] => {
+  const at = (r: number, c: number) => (r - 1) * 7 + c - 1;
+  const groups: [Op, number, number[]][] = [['-', 4, [at(3, 5), at(4, 5)]], ['×', 56, [at(3, 3), at(4, 3), at(4, 4)]]];
+  const used = new Set(groups.flatMap((x) => x[2]));
+  for (let i = 0; i < 49; i++) if (!used.has(i)) groups.push(['+', 28, [i]]);
+  const values = Array(49).fill(0), notes = Array(49).fill(0);
+  values[at(3, 6)] = 2; values[at(3, 7)] = 5; values[at(4, 6)] = 3;
+  notes[at(3, 5)] = 0b1001010; notes[at(4, 5)] = 0b10100100;
+  return [{ ...p, cages: groups.map(([op, target, cells], id) => ({ id, op, target, cells })) }, { values, notes, selected: at(4, 5) }];
+};
+test('the coach explains notes that cannot be right', async ({ page }) => {
+  const [q, g] = chain();
+  await open(page, q, g, 'dark');
+  const why = page.getByRole('region', { name: 'Why not' });
+  await expect(why).toContainText("2 in R4C5. The 56× cage at R3C3 can only be {2, 4, 7}.");
+  await expect(why).toContainText("6 in R3C5. A 6 in R3C5 needs a 2 in R4C5, but R4C5 can't be 2.");
+  await why.getByRole('button', { name: /Why can't R4C5 be/ }).click();
+  await expect(why).toContainText('Row 4 already has a 3, at R4C6.');
+  await expect(page.getByText('1 is somewhere in this cage 50% of the time, but in the R4C5 cell itself never.')).toBeVisible();
+  await page.screenshot({ path: '.taste-skill/shots/desktop-whynot.png' });
+  await page.getByRole('button', { name: 'Clear cage notes' }).click();
+  await expect(why).not.toContainText('Notes to cross off');
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByText('0 of 49 placed')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(cell(page, 26)).toHaveAccessibleName(/digit 3/);
 });
 
 test('is installable', async ({ page }) => {

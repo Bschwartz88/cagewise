@@ -25,6 +25,20 @@ describe('selecting several cells', () => {
   });
 });
 
+describe('clearing', () => {
+  it('clears one cage, all notes, or everything, and undo restores it', () => {
+    const [one, two] = p.cages.filter((c) => c.cells.length > 1);
+    const start: Game = { ...newGame(p), selected: one.cells[0], notes: p.solution.map(() => 6), values: p.solution.map((d, i) => (i === two.cells[0] ? d : 0)) };
+    const cage = play(start, { type: 'wipe', what: 'cage' });
+    expect(cage.notes.flatMap((m, i) => (m ? [] : [i]))).toEqual([...one.cells].sort((x, y) => x - y));
+    const notes = play(cage, { type: 'wipe', what: 'notes' });
+    expect([notes.notes.some(Boolean), notes.values.some(Boolean)]).toEqual([false, true]);
+    const all = play(start, { type: 'wipe', what: 'all' });
+    expect([...all.notes, ...all.values].some(Boolean)).toBe(false);
+    expect(play(all, { type: 'undo' })).toMatchObject({ notes: start.notes, values: start.values });
+  });
+});
+
 describe('the record of a game', () => {
   it('sums up a whole game', () => {
     let g = play(newGame(p), { type: 'tip', technique: 'cage', cell: 3 });
