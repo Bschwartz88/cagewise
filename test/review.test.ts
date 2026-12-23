@@ -90,6 +90,24 @@ describe('hard math reaches further, by proof only', () => {
       expect(lineBudget(g, b.values, 0)).toContain(`{1, 5, 6, ${tail}} or {2, 4, 6, ${tail}}.`);
     }
   });
+  // The owner's second board: three cages are open in Row 1, and the coach fell back on a sum of two columns.
+  it('tries each option of a cage against the row total', () => {
+    const g = gridOf(7, ['÷', 3, [1, 1], [1, 2]], ['+', 10, [1, 3], [1, 4], [1, 5]], ['+', 20, [1, 6], [2, 6], [3, 6], [4, 6]], ['+', 16, [1, 7], [2, 7], [3, 7]],
+      ['+', 14, [2, 1], [3, 1], [3, 2], [3, 3]], ['=', 6, [2, 2]], ['+', 10, [4, 1], [4, 2], [5, 2]], ['+', 12, [5, 1], [6, 1], [7, 1]], ['÷', 7, [6, 2], [7, 2]]);
+    const b = boardOf(7, [[2, 2, 6], [3, 4, 5], [5, 6, 1], [7, 6, 2], [7, 7, 5]]);
+    const proof = ['Row 1 adds up to 28. In it, the 10+ cage at R1C3 takes 10. That leaves 18 for R1C1, R1C2, R1C6 and R1C7.',
+      'The 3÷ cage at R1C1 can take only {1, 3} or {2, 6} there.',
+      'If it takes {1, 3}: 18 − 4 leaves 14 for R1C6 and R1C7, but the most two of the other digits can make is 13. Impossible.',
+      'If it takes {2, 6}: 18 − 8 leaves 10 for R1C6 and R1C7, so they are {3, 7}.',
+      'So the 3÷ cage at R1C1 is {2, 6}.'].join('\n');
+    const a = analyzeCage(g, b, 0);
+    expect(a.moves).toEqual([{ cell: 0, digit: 6 }, { cell: 1, digit: 2 }]);
+    expect(a.detail).toBe(`The 3÷ cage at R1C1 can only be {1, 3} or {2, 6}.\n${proof}\n6 can't go in R1C2: Column 2 already has a 6, at R2C2.`);
+    expect(whyNot(7, a, 0, 1)).toBe(proof);
+    expect(lineBudget(g, b.values, 0)).toBe(proof);
+    // The rest of the row learns from it too.
+    for (const id of [2, 3]) expect(analyzeCage(g, b, id).cells[0].hardMask & ~((1 << 3) | (1 << 7))).toBe(0);
+  });
   it('tells what every open cage has left, at every size', () => {
     const values = p9.solution.map((d, c) => (c % 3 ? 0 : d));
     p9.cages.forEach((c, i) => {

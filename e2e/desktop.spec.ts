@@ -303,3 +303,17 @@ test('a bent cage gives the row what it has left, and a crossed-out combination 
   await out.scrollIntoViewIfNeeded();
   await page.screenshot({ path: '.taste-skill/shots/desktop-tests.png' });
 });
+
+test("the row test tries each option of the selected cell's cage", async ({ page }) => {
+  const rows = (r: number, ...cs: number[]) => cs.map((c) => (r - 1) * 7 + c - 1);
+  const groups: [Op, number, number[]][] = [['÷', 3, rows(1, 1, 2)], ['+', 10, rows(1, 3, 4, 5)], ['+', 20, [5, 12, 19, 26]], ['+', 16, [6, 13, 20]]];
+  const used = new Set(groups.flatMap((x) => x[2]));
+  const values = Array(49).fill(0);
+  for (const [r, c, d] of [[2, 2, 6], [3, 4, 5], [5, 6, 1], [7, 6, 2], [7, 7, 5]]) values[(r - 1) * 7 + c - 1] = d;
+  for (let i = 0; i < 49; i++) if (!used.has(i)) groups.push(values[i] ? ['=', values[i], [i]] : ['+', 28, [i]]);
+  await open(page, { ...p, cages: groups.map(([op, target, cells], id) => ({ id, op, target, cells })) }, { values, selected: 0 }, 'dark');
+  const cage = page.getByRole('region', { name: 'The whole cage' });
+  await expect(cage).toContainText('If it takes {1, 3}: 18 − 4 leaves 14 for R1C6 and R1C7, but the most two of the other digits can make is 13. Impossible.');
+  await expect(cage).toContainText('place 6 in R1C1 and 2 in R1C2');
+  await page.screenshot({ path: '.taste-skill/shots/desktop-cases.png' });
+});

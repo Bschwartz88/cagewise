@@ -4,7 +4,7 @@ import { cagePlace, capital, claimedDigits, joinWords, type Technique } from '..
 import { totals, totalText } from '../engine/totals';
 import { arrangements, distinctCombos } from '../engine/tuples';
 import type { Cage, Cell, Grid } from '../engine/types';
-import { budget, budgetRule, neighborRule, remainder } from './tests';
+import { budget, budgetRule, caseRule, lineCases, neighborRule, remainder } from './tests';
 
 /** A digit an open cell can't hold because of something outside its cage. */
 export interface Bar { cell: Cell; digit: number; reason: () => string }
@@ -174,7 +174,14 @@ export function hardFacts(grid: Grid, values: readonly number[], index: number):
   }
   if (facts.fits.length && lines.length) {
     const options = lv.near.map((f, i) => (i === index ? facts.fits : f.fits));
-    // One pass each, easiest to follow first: line budgets, totals told case by case, then neighbours.
+    // One pass each, easiest to follow first: a cage's options tried in a line, line budgets, wider totals, then neighbours.
+    // Its own options are tried first, then those of the cages it shares a line with.
+    for (const lead of [index, ...cages.keys()]) for (const line of lines) {
+      if (!facts.fits.length) break;
+      const r = caseRule(n, cages, options, values, line, index, lead);
+      if (r) add({ cells: r.cells, technique: 'total', keep: r.keep, reason: () => r.text });
+      options[index] = facts.fits;
+    }
     for (const line of lines) {
       const r = budgetRule(n, cages, options, values, line, index);
       if (r) add({ cells: r.cells, technique: 'total', keep: r.keep, reason: () => r.text });
@@ -197,8 +204,12 @@ export function hardFacts(grid: Grid, values: readonly number[], index: number):
 }
 
 /** What a row or column has left once every known share is taken off. */
-export const lineBudget = (grid: Grid, values: readonly number[], line: number): string | null =>
-  budget(grid.n, grid.cages, level(grid, values).near.map((f) => f.fits), values, line)?.text ?? null;
+export function lineBudget({ n, cages }: Grid, values: readonly number[], line: number): string | null {
+  const options = level({ n, cages }, values).near.map((f) => f.fits);
+  // When trying one cage's options settles something, that is the test to suggest. The one with the fewest to try wins.
+  const best = cages.flatMap((_, i) => lineCases(n, cages, options, values, line, i) ?? []).sort((a, b) => a.works.length - b.works.length || a.text.length - b.text.length)[0];
+  return best?.text ?? budget(n, cages, options, values, line)?.text ?? null;
+}
 
 /** Why hard math rules out a whole combination, or null when it doesn't. */
 export function whyNoCombo(n: number, f: Facts, combo: readonly number[]): string | null {
