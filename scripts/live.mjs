@@ -17,15 +17,16 @@ const run = async (name, type, launch, options) => {
   await p.goto(url);
   await p.getByRole('heading', { name: 'Choose a puzzle' }).waitFor(); // a blank profile is a first visit
   await p.getByText('9×9', { exact: true }).click();
-  await p.getByText('Hard', { exact: true }).click();
+  await p.getByText('Expert', { exact: true }).click();
   const t = Date.now();
   await p.getByRole('button', { name: 'Start puzzle' }).click();
-  await p.locator('.scope', { hasText: '9×9 Hard' }).waitFor({ timeout: 40000 });
+  await p.locator('.scope', { hasText: '9×9 Expert' }).waitFor({ timeout: 40000 });
   const made = Date.now() - t;
   const analyze = p.getByRole('button', { name: 'Analyze cage' });
   if (await analyze.count()) await analyze.click();
   await p.getByRole('button', { name: 'Show a useful step' }).click();
   const step = await p.locator('.step p').textContent();
+  const policy = await p.locator('meta[http-equiv=Content-Security-Policy]').count() === 1;
   let offline = 'not tried';
   if (type === chromium) {
     await p.evaluate(() => navigator.serviceWorker.ready);
@@ -35,7 +36,7 @@ const run = async (name, type, launch, options) => {
     await p.reload();
     offline = await p.locator('.scope').textContent();
   }
-  console.log(JSON.stringify({ name, made, step, offline, hosts: [...hosts], errors }));
+  console.log(JSON.stringify({ name, made, policy, step, offline, hosts: [...hosts], errors }));
   await b.close();
 };
 await Promise.all([
