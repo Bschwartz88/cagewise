@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GridSize, Level } from './engine/types';
+import { type GridSize, type Level, levelOf } from './engine/types';
 
 export interface Prefs {
   /** Placing a digit clears it from the notes on its row and column. */
@@ -21,7 +21,8 @@ export function readPrefs(text: string | null): Prefs {
   try { p = JSON.parse(text ?? 'null'); } catch { /* the defaults do */ }
   const flag = (k: 'tidy' | 'sound' | 'coach' | 'glossary') => (typeof p?.[k] === 'boolean' ? p[k] as boolean : defaults[k]);
   const u = p?.usual as Prefs['usual'] | undefined;
-  const usual = u && [7, 8, 9].includes(u.n) && ['easy', 'medium', 'hard'].includes(u.level) ? { n: u.n, level: u.level } : null;
+  const level = levelOf(u?.level);
+  const usual = u && level && [7, 8, 9].includes(u.n) ? { n: u.n, level } : null;
   return { tidy: flag('tidy'), sound: flag('sound'), coach: flag('coach'), glossary: flag('glossary'), usual };
 }
 

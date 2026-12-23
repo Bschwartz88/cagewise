@@ -49,7 +49,7 @@ describe('hard math reaches further, by proof only', () => {
     const a = analyzeCage(gridOf(7, ...row), boardOf(7), 2);
     expect(a.moves).toContainEqual({ cell: 6, digit: 3 });
     expect(whyNot(7, a, 6, 5)).toBe('Row 1 adds up to 28. The other cells there take 25, which leaves 3 for R1C7.');
-    const s = solveLogic(gridOf(7, ...row), startMasks(7, Array(49).fill(0)), 3, true);
+    const s = solveLogic(gridOf(7, ...row), startMasks(7, Array(49).fill(0)), 4, true);
     expect(s.masks[6]).toBe(1 << 3);
   });
   it('divides a row into its fixed product', () => {
@@ -65,8 +65,8 @@ describe('hard math reaches further, by proof only', () => {
   it('every elimination the solver makes keeps the right digit, whatever the technique', () => {
     const seen = new Set<Technique>();
     for (const [n, seeds] of [[7, 6], [8, 4], [9, 3]] as const) for (let seed = 1; seed <= seeds; seed++) {
-      const p = generatePuzzle(n, 'hard', seed);
-      for (const s of solveLogic(p, startMasks(n, Array(n * n).fill(0)), 3, true).steps) {
+      const p = generatePuzzle(n, 'expert', seed);
+      for (const s of solveLogic(p, startMasks(n, Array(n * n).fill(0)), 4, true).steps) {
         seen.add(s.technique);
         for (const r of s.removed) if (r.mask & (1 << p.solution[r.cell])) throw new Error(`${p.id}: ${s.text}`);
       }
@@ -82,7 +82,7 @@ describe('hard math reaches further, by proof only', () => {
 describe('each solver technique on its own', () => {
   const run = (keep: (r: number, c: number) => number[], want: Technique) => {
     const masks = Array.from({ length: 49 }, (_, i) => keep(Math.floor(i / 7) + 1, (i % 7) + 1).reduce((m, d) => m | (1 << d), 0));
-    return solveLogic({ n: 7, cages: [] }, masks, 3, true).steps.find((s) => s.technique === want);
+    return solveLogic({ n: 7, cages: [] }, masks, 4, true).steps.find((s) => s.technique === want);
   };
   const all = [1, 2, 3, 4, 5, 6, 7];
   it('X-wing', () => {
@@ -99,7 +99,7 @@ describe('each solver technique on its own', () => {
   it('hidden triple', () => {
     // On 9 wide, three hidden digits leave six other cells, too many for a group of four.
     const masks = Array.from({ length: 81 }, (_, i) => (i > 2 && i < 9 ? 0b1111110000 : 0b1111111110));
-    const s = solveLogic({ n: 9, cages: [] }, masks, 3, true).steps.find((x) => x.technique === 'hidden-triple')!;
+    const s = solveLogic({ n: 9, cages: [] }, masks, 4, true).steps.find((x) => x.technique === 'hidden-triple')!;
     expect(s.removed).toEqual([0, 1, 2].map((cell) => ({ cell, mask: 0b1111110000 })));
   });
 });
@@ -138,7 +138,7 @@ describe('pencil marks', () => {
 });
 
 describe('stored data is checked before use', () => {
-  const p = generatePuzzle(7, 'easy', 3);
+  const p = generatePuzzle(7, 'medium', 3);
   const saved = (change: object = {}) => restore(JSON.stringify({ ...newGame(p), ...change }));
   it('takes a good game and refuses a damaged one', () => {
     expect(saved()).toEqual(newGame(p));
@@ -149,11 +149,15 @@ describe('stored data is checked before use', () => {
     ]) expect(saved(bad)).toBeNull();
     for (const text of [null, '', '5', '[]', '{"puzzle":null}', 'oops']) expect(restore(text)).toBeNull();
   });
+  it('opens a game begun on the old Easy level as Medium', () => {
+    expect(saved({ puzzle: { ...p, level: 'easy' } })).toEqual(newGame(p));
+  });
   it('drops damaged extras but keeps the game', () => {
     expect(saved({ log: [{ kind: 'place' }], past: [{}], selected: 400, wrong: ['x'], played: 'long' })).toMatchObject({ log: [], past: [], selected: 0, wrong: [], played: 0 });
   });
   it('settings fall back to the defaults', () => {
     expect(readPrefs('{"usual":{"n":70,"level":"easy"},"sound":"yes","tidy":true}')).toEqual({ tidy: true, sound: true, coach: true, glossary: true, usual: null });
+    expect(readPrefs('{"usual":{"n":8,"level":"easy"}}').usual).toEqual({ n: 8, level: 'medium' }); // Easy is gone
     expect(readPrefs('nope').usual).toBeNull();
     expect(readPrefs('{"usual":{"n":9,"level":"hard"}}').usual).toEqual({ n: 9, level: 'hard' });
   });

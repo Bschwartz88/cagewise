@@ -1,6 +1,6 @@
 import { bit, count, digits, fullMask, only } from '../engine/bits';
 import { cageLabel } from '../engine/lines';
-import { solveLogic, startMasks, type Step, type Technique } from '../engine/logic';
+import { ALL, solveLogic, startMasks, type Step, type Technique } from '../engine/logic';
 import { liveNotes } from './analyze';
 import { placement } from './facts';
 import type { Board, Cage, Cell, Grid } from '../engine/types';
@@ -21,7 +21,7 @@ export function nextStep(grid: Grid, board: Board): Next {
   const notes = liveNotes(n, board); // notes a placed digit already rules out aren't worth a step
   // Cages with the least freedom come first, which is where a person would look.
   const cages = [...grid.cages].sort((a, b) => a.cells.length - b.cells.length || cageLabel(a).localeCompare(cageLabel(b)));
-  const { steps, contradiction } = solveLogic({ n, cages }, startMasks(n, board.values), 3, true);
+  const { steps, contradiction } = solveLogic({ n, cages }, startMasks(n, board.values), ALL, true);
   if (contradiction) return { kind: 'broken' };
   const crossOff = (removed: Step['removed']) => removed
     .map((r) => ({ cell: r.cell, digits: digits(notes[r.cell] & r.mask) }))

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { cell, open, puzzle } from './setup';
 
-const p = puzzle(7, 'easy', 3);
+const p = puzzle(7, 'medium', 3);
 
 test('a refresh keeps the game, a new window starts an empty default puzzle', async ({ page, context }) => {
   // The game an older version left behind must not come back either.
@@ -18,7 +18,7 @@ test('a refresh keeps the game, a new window starts an empty default puzzle', as
 
   const next = await context.newPage();
   await next.goto('./');
-  await expect(next.locator('.scope')).toHaveText('8×8 Easy', { timeout: 20000 });
+  await expect(next.locator('.scope')).toHaveText('8×8 Medium', { timeout: 20000 });
   await expect(next.getByText('0 of 64 placed')).toBeVisible();
   await expect(next.getByRole('dialog')).toHaveCount(0);
   expect(await next.evaluate(() => localStorage.getItem('cagewise.game.v1'))).toBeNull();

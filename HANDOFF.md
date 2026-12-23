@@ -2,6 +2,12 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
+## 23 Dec 2026, Claude Code: Easy replaced by Expert, not published
+- State: committed on `main`, not pushed. 70 unit and 52 browser tests pass.
+- The owner asked for it. Levels are now Medium, Hard and Expert (`levels` in `src/engine/types.ts`). An expert puzzle can't be finished without a group of four, hidden triple, X-wing or row or column total. Hard needs what it needed before today.
+- A saved default or an open game from the Easy level becomes Medium (`levelOf`). Solved Easy games stay in the history as Easy.
+- Speed on the owner's PC: an expert 9x9 takes about 0.7 seconds to make, 5 at worst in 32. Not measured on a physical iPhone.
+
 ## 23 Dec 2026, Claude Code: code review applied, not published
 - State: committed on `main`, not pushed. 69 unit and 52 browser tests pass. The owner asked for every recommendation of an outside review unless there was an objection.
 - Coach: new `src/coach/facts.ts` holds hard math with a reason for every elimination. It now finds the only place for a digit in a line, claims that rest on other claims, and row and column totals. Fixed: bent cages missed a repeated digit; notes could give odds to an arrangement that leaves another cell empty.
@@ -9,7 +15,7 @@ Newest section first. Write each section for an AI that has never seen this proj
 - Wording: one-line headlines ("R7C6 (cell): 3 or 7"), shorter reasons, one decimal everywhere. The cell/cage explanation closes with "Got it" and returns with the ? button.
 - Security: see "Security" in `docs/DESIGN.md`. The new publishing workflow has not run yet; watch its first run.
 - Not done, on purpose: hard math that runs to the end (it would solve the puzzle); the card keeps its launcher line because the dashboard and the check read it; old commits keep their session links and address, because removing them means rewriting published history.
-- To know: on easy puzzles the coach can now prove a digit in most cages from the empty board (76 of 105 on 7x7, was 32). If that gives too much away, shorten the reach in `facts.ts`.
+- To know: the coach reaches further, so it proves a digit in more cages from the empty board. If that gives too much away, shorten the reach in `facts.ts`.
 - Known: `npm audit` lists 4 moderate problems in build tools; the fix downgrades `vite-plugin-pwa`, so it was left.
 - Waiting on the owner: OK to push, which publishes.
 

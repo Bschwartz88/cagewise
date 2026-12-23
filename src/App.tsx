@@ -187,7 +187,7 @@ export default function App() {
   };
 
   if (!game || !analysis) return <main className="boot"><Mark size={36} /><h1>Cagewise</h1><p role="status">{making}</p>
-    <NewPuzzle open={!making && !prefs.usual} first n={prefs.usual?.n ?? 7} level={prefs.usual?.level ?? 'easy'} usual={prefs.usual} replacing={false} onClose={() => { if (!making) start(prefs.usual?.n ?? 7, prefs.usual?.level ?? 'easy'); }} onStart={choose} />
+    <NewPuzzle open={!making && !prefs.usual} first n={prefs.usual?.n ?? 7} level={prefs.usual?.level ?? 'medium'} usual={prefs.usual} replacing={false} onClose={() => { if (!making) start(prefs.usual?.n ?? 7, prefs.usual?.level ?? 'medium'); }} onStart={choose} />
   </main>;
   const { puzzle } = game;
   const filled = game.values.filter(Boolean).length;

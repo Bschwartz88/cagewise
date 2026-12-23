@@ -6,14 +6,14 @@ import type { Cage, Cell, GridSize, Level, Op, Puzzle } from '../engine/types';
 import { latinSquare } from './latin';
 import { int, pick, rng, type Rng, shuffle, weighted } from './random';
 
-const tierOf: Record<Level, Tier> = { easy: 1, medium: 2, hard: 3 };
+const tierOf: Record<Level, Tier> = { medium: 2, hard: 3, expert: 4 };
 /** How often each cage size is aimed for, by level. */
 const sizes: Record<Level, [number, number][]> = {
-  easy: [[1, 1], [2, 12], [3, 5], [4, 1]],
   medium: [[1, 0.5], [2, 10], [3, 8], [4, 2]],
   hard: [[1, 0.3], [2, 8], [3, 9], [4, 4]],
+  expert: [[1, 0.2], [2, 7], [3, 9], [4, 5]],
 };
-const singlesAllowed: Record<Level, number> = { easy: 6, medium: 4, hard: 3 };
+const singlesAllowed: Record<Level, number> = { medium: 4, hard: 3, expert: 2 };
 
 const neighbours = (n: number, c: Cell): Cell[] => {
   const [r, k] = [rowOf(n, c), colOf(n, c)];
@@ -97,7 +97,7 @@ function attempt(n: GridSize, level: Level, r: Rng): Omit<Puzzle, 'id'> | null {
   for (let fix = 0; fix < 60; fix++) {
     const { solved, masks } = solveLogic({ n, cages }, blank, tierOf[level]);
     if (solved) {
-      if (level !== 'easy' && solveLogic({ n, cages }, blank, (tierOf[level] - 1) as Tier).solved) return null;
+      if (solveLogic({ n, cages }, blank, (tierOf[level] - 1) as Tier).solved) return null;
       return { n, level, solution, cages: number(n, cages) };
     }
     const stuck = cages.filter((c) => c.cells.some((x) => count(masks[x]) > 1));

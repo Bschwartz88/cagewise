@@ -3,7 +3,7 @@ import { bit, fullMask, has } from './engine/bits';
 import type { Technique } from './engine/logic';
 import { lineCells, peers } from './engine/lines';
 import { MAX_CAGE, satisfies } from './engine/tuples';
-import type { Board, Cell, Puzzle } from './engine/types';
+import { type Board, type Cell, levelOf, type Puzzle } from './engine/types';
 
 export interface Game extends Board {
   puzzle: Puzzle;
@@ -165,7 +165,7 @@ const isBoard = (b: Board, n: number) =>
 
 /** Checks a puzzle's shape: every cell in exactly one cage, and cages numbered as the board expects. */
 export function isPuzzle(p: Puzzle): boolean {
-  if (![7, 8, 9].includes(p.n) || !['easy', 'medium', 'hard'].includes(p.level) || typeof p.id !== 'string' || !isDigits(p.solution, p.n ** 2, 1, p.n)) return false;
+  if (![7, 8, 9].includes(p.n) || levelOf(p.level) !== p.level || typeof p.id !== 'string' || !isDigits(p.solution, p.n ** 2, 1, p.n)) return false;
   const size = p.n ** 2;
   const cells = p.cages.flatMap((c) => c.cells);
   return cells.length === size && new Set(cells).size === size && cells.every((c) => Number.isInteger(c) && c >= 0 && c < size)
@@ -179,6 +179,8 @@ export function isPuzzle(p: Puzzle): boolean {
 export function restore(text: string | null): Game | null {
   try {
     const g = JSON.parse(text ?? 'null') as Game | null;
+    const level = levelOf(g?.puzzle?.level);
+    if (g && level) g.puzzle.level = level;
     if (!g || !isPuzzle(g.puzzle) || !isBoard(g, g.puzzle.n)) return null;
     const { puzzle } = g;
     const { n } = puzzle;

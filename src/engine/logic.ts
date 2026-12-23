@@ -9,7 +9,9 @@ import type { Cage, Cell, Grid } from './types';
  * search, so when it finishes a grid, that grid has exactly one solution.
  */
 export type Technique = 'placed' | 'cage' | 'hidden-single' | 'claim' | 'pair' | 'triple' | 'hidden-pair' | 'line-claim' | 'quad' | 'hidden-triple' | 'x-wing' | 'total';
-export type Tier = 1 | 2 | 3;
+export type Tier = 1 | 2 | 3 | 4;
+/** Every technique there is. */
+export const ALL: Tier = 4;
 
 export interface Step {
   technique: Technique;
@@ -226,7 +228,8 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
 
   const ladder: (() => boolean)[] = [placed, cageFilter, hiddenSingle];
   if (tier >= 2) ladder.push(claim, () => naked(2));
-  if (tier >= 3) ladder.push(() => naked(3), hiddenPair, lineClaim, () => naked(4), hiddenTriple, xWing, total);
+  if (tier >= 3) ladder.push(() => naked(3), hiddenPair, lineClaim);
+  if (tier >= 4) ladder.push(() => naked(4), hiddenTriple, xWing, total);
   for (let i = 0; i < ladder.length && !contradiction; ) i = ladder[i]() ? 0 : i + 1;
 
   return { solved: !contradiction && masks.every((m) => count(m) === 1), contradiction, masks, steps };

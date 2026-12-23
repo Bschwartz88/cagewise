@@ -1,7 +1,7 @@
 import { analyzeCage } from './coach/analyze';
 import { count, has } from './engine/bits';
 import { cellName } from './engine/lines';
-import { solveLogic, startMasks, type Technique } from './engine/logic';
+import { ALL, solveLogic, startMasks, type Technique } from './engine/logic';
 import type { Board, Cell, GridSize, Level, Puzzle } from './engine/types';
 
 /**
@@ -80,7 +80,7 @@ export function summarize(g: { puzzle: Puzzle; log: Move[]; played: number; part
   const kinds = (k: Move['kind']) => log.filter((m) => m.kind === k).length;
   const waits = places.map((m, i) => ({ ms: m.at - (i ? places[i - 1].at : 0), cell: m.cells![0] }));
   const slow = waits.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0, cell: -1 });
-  const { steps } = solveLogic(puzzle, startMasks(n, Array(n * n).fill(0)), 3, true);
+  const { steps } = solveLogic(puzzle, startMasks(n, Array(n * n).fill(0)), ALL, true);
   const hardest = steps.reduce((a, b) => (order.indexOf(b.technique) > order.indexOf(a.technique) ? b : a));
   return {
     id: puzzle.id, finished: finished.toISOString(), n, level: puzzle.level, whole: !g.partial,

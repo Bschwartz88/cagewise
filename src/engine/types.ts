@@ -1,6 +1,9 @@
 export type GridSize = 7 | 8 | 9;
 export type Op = '+' | '-' | '×' | '÷' | '=';
-export type Level = 'easy' | 'medium' | 'hard';
+export const levels = ['medium', 'hard', 'expert'] as const;
+export type Level = (typeof levels)[number];
+/** Reads a stored level. Easy was a level once and now opens as Medium; anything unknown is refused. */
+export const levelOf = (x: unknown): Level | null => (x === 'easy' ? 'medium' : levels.find((l) => l === x) ?? null);
 
 /** Index of a cell: row * n + column. */
 export type Cell = number;

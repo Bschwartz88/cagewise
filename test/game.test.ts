@@ -5,7 +5,7 @@ import { cheer, clock, gradeMove, summarize, toCsv } from '../src/record';
 import { boardOf, gridOf } from './helpers';
 import type { Puzzle } from '../src/engine/types';
 
-const p = generatePuzzle(7, 'easy', 3);
+const p = generatePuzzle(7, 'medium', 3);
 const play = (g: Game, ...as: Action[]) => as.reduce(reduce, g);
 
 describe('selecting several cells', () => {
@@ -62,7 +62,7 @@ describe('the record of a game', () => {
     expect(rows[1]).toContain(`"${wrong} in R1C1"`);
   });
   it('grades a move by what supported it', () => {
-    const g = { ...gridOf(7, ['+', 12, [1, 1], [1, 2]]), id: '', level: 'easy', solution: [] } as Puzzle;
+    const g = { ...gridOf(7, ['+', 12, [1, 1], [1, 2]]), id: '', level: 'medium', solution: [] } as Puzzle;
     expect(gradeMove(g, boardOf(7, [[5, 1, 5]]), 0, 7)).toBe('cage');
     expect(gradeMove(g, boardOf(7, [], [[1, 1, [7]]]), 0, 7)).toBe('notes');
     expect(gradeMove(g, boardOf(7), 0, 7)).toBe('open');

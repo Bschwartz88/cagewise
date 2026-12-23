@@ -3,7 +3,7 @@ import type { Op, Puzzle } from '../src/engine/types';
 import type { Game } from '../src/game';
 import { cell, open, puzzle } from './setup';
 
-const p = puzzle(7, 'easy', 3);
+const p = puzzle(7, 'medium', 3);
 
 test('keyboard: move, place, note, clear, undo', async ({ page }) => {
   await open(page, p);
@@ -156,18 +156,18 @@ test('solving celebrates once, saves the game and exports it', async ({ page }) 
   expect(file.suggestedFilename()).toBe('cagewise-games.csv');
   const text = await (await import('node:fs/promises')).readFile((await file.path())!, 'utf8');
   expect(text.trim().split('\r\n')).toHaveLength(2);
-  expect(text).toContain('"7x7","easy"');
+  expect(text).toContain('"7x7","medium"');
 });
 
-test('makes a new hard 9x9 and works offline after the first visit', async ({ page, context }) => {
+test('makes a new expert 9x9 and works offline after the first visit', async ({ page, context }) => {
   test.setTimeout(60000);
   await page.goto('./'); // a first visit asks what to play
   await expect(page.getByRole('heading', { name: 'Choose a puzzle' })).toBeVisible();
   await page.getByText('9×9', { exact: true }).click();
-  await page.getByText('Hard', { exact: true }).click();
-  await expect(page.getByLabel('Make 9×9 Hard my default')).toBeChecked();
+  await page.getByText('Expert', { exact: true }).click();
+  await expect(page.getByLabel('Make 9×9 Expert my default')).toBeChecked();
   await page.getByRole('button', { name: 'Start puzzle' }).click();
-  await expect(page.locator('.scope')).toHaveText('9×9 Hard', { timeout: 40000 });
+  await expect(page.locator('.scope')).toHaveText('9×9 Expert', { timeout: 40000 });
   await expect(page.getByRole('gridcell')).toHaveCount(81);
   await page.locator('.scope').click(); // the size and level open the same dialog
   await expect(page.getByText('This is your default.')).toBeVisible();
@@ -177,14 +177,14 @@ test('makes a new hard 9x9 and works offline after the first visit', async ({ pa
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.locator('.scope')).toHaveText('9×9 Hard');
+  await expect(page.locator('.scope')).toHaveText('9×9 Expert');
 });
 
 test('leaving the first choice still starts a puzzle', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('heading', { name: 'Choose a puzzle' }).waitFor();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.scope')).toHaveText('7×7 Easy');
+  await expect(page.locator('.scope')).toHaveText('7×7 Medium');
 });
 
 // The owner's board of the second feedback, with the rest of the grid in single cells.

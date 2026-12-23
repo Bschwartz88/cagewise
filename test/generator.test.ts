@@ -19,10 +19,10 @@ describe('the test counter itself', () => {
 });
 
 for (const n of [7, 8, 9] as const)
-  for (const level of ['easy', 'medium', 'hard'] as const)
+  for (const level of ['medium', 'hard', 'expert'] as const)
     describe(`${n}x${n} ${level}`, () => {
       it('is well formed, has one solution, and logic alone finishes it', { timeout: 60000 }, () => {
-        for (const seed of level === 'hard' ? [1, 2] : [1, 2, 3, 4, 5]) {
+        for (const seed of level !== 'medium' ? [1, 2] : [1, 2, 3, 4, 5]) {
           const p = generatePuzzle(n, level, seed);
           expect(p.cages.flatMap((c) => c.cells).sort((a, b) => a - b)).toEqual(Array.from({ length: n * n }, (_, i) => i));
           for (let l = 0; l < 2 * n; l++) expect(new Set(lineCells(n, l).map((c) => p.solution[c])).size).toBe(n);
@@ -34,7 +34,9 @@ for (const n of [7, 8, 9] as const)
             for (const x of seen) for (const y of c.cells) if (!seen.includes(y) && (Math.abs(x - y) === n || (Math.abs(x - y) === 1 && Math.floor(x / n) === Math.floor(y / n)))) seen.push(y);
             expect(seen).toHaveLength(c.cells.length);
           }
-          const done = solveLogic(p, startMasks(n, Array(n * n).fill(0)), 3);
+          const done = solveLogic(p, startMasks(n, Array(n * n).fill(0)), 4);
+          // Each level needs something the one below doesn't have.
+          expect(solveLogic(p, startMasks(n, Array(n * n).fill(0)), level === 'medium' ? 1 : level === 'hard' ? 2 : 3).solved).toBe(false);
           expect(done.solved).toBe(true);
           expect(done.masks.map((m) => 31 - Math.clz32(m))).toEqual(p.solution);
           expect(countSolutions(p)).toBe(1);
@@ -43,5 +45,5 @@ for (const n of [7, 8, 9] as const)
     });
 
 it('the same seed gives the same puzzle', () => {
-  expect(generatePuzzle(8, 'easy', 77)).toEqual(generatePuzzle(8, 'easy', 77));
+  expect(generatePuzzle(8, 'medium', 77)).toEqual(generatePuzzle(8, 'medium', 77));
 });
