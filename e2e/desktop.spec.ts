@@ -304,6 +304,22 @@ test('a bent cage gives the row what it has left, and a crossed-out combination 
   await page.screenshot({ path: '.taste-skill/shots/desktop-tests.png' });
 });
 
+test("the cell test tries each digit against the row's other cells", async ({ page }) => {
+  const at = (r: number, c: number) => (r - 1) * 7 + c - 1;
+  const groups: [Op, number, number[]][] = [['+', 13, [at(1, 1), at(2, 1), at(3, 1)]], ['+', 16, [at(1, 2), at(1, 3), at(1, 4), at(1, 5)]], ['×', 6, [at(1, 6), at(2, 6)]],
+    ['+', 14, [at(2, 3), at(2, 4), at(2, 5)]], ['×', 6, [at(2, 7), at(3, 7)]]];
+  const used = new Set(groups.flatMap((x) => x[2]));
+  const values = Array(49).fill(0);
+  for (const [r, c, d] of [[1, 7, 6], [2, 2, 4], [3, 2, 6], [5, 1, 3]]) values[at(r, c)] = d;
+  for (let i = 0; i < 49; i++) if (!used.has(i)) groups.push(values[i] ? ['=', values[i], [i]] : ['+', 28, [i]]);
+  await open(page, { ...p, cages: groups.map(([op, target, cells], id) => ({ id, op, target, cells })) }, { values, selected: at(2, 1) }, 'dark');
+  const mine = page.getByRole('region', { name: 'This cell' });
+  await expect(mine).toContainText('R2C1 (cell): 1');
+  await expect(mine).toContainText('If R2C1 is 7: 10 − 7 leaves 3 for R2C6 and R2C7, but they can make only 5, 8 or 9. Impossible.');
+  await expect(page.getByRole('region', { name: 'The whole cage' })).toContainText('So R2C1 is 1, by the proof above.');
+  await page.screenshot({ path: '.taste-skill/shots/desktop-cell-test.png' });
+});
+
 test("the row test tries each option of the selected cell's cage", async ({ page }) => {
   const rows = (r: number, ...cs: number[]) => cs.map((c) => (r - 1) * 7 + c - 1);
   const groups: [Op, number, number[]][] = [['÷', 3, rows(1, 1, 2)], ['+', 10, rows(1, 3, 4, 5)], ['+', 20, [5, 12, 19, 26]], ['+', 16, [6, 13, 20]]];

@@ -4,10 +4,17 @@ import { joinWords } from '../engine/logic';
 import type { Cell } from '../engine/types';
 import { braces, percent, type Analysis } from './analyze';
 
-export interface CellAnswer { tone: 'sure' | 'if' | 'open' | 'bad'; tag: string; headline: string; detail: string }
+export interface CellAnswer { tone: 'sure' | 'if' | 'open' | 'bad'; tag: string; headline: string; detail: string; /** The test of this cell's digits against its row or column. */ proof?: string }
 
 /** What the coach can say about one cell, as opposed to its whole cage. */
 export function cellAnswer(n: number, a: Analysis, cell: Cell): CellAnswer {
+  return { ...answer(n, a, cell), proof: a.facts.fits.length ? a.facts.rules.find((r) => r.about === cell)?.reason() : undefined };
+}
+
+/** The cage's text without a proof the cell's panel just gave: only its result stays. */
+export const cageDetail = (a: Analysis, proof?: string) => (proof ? a.detail.replace(proof, () => `${proof.split('\n').at(-1)!.slice(0, -1)}, by the proof above.`) : a.detail);
+
+function answer(n: number, a: Analysis, cell: Cell): CellAnswer {
   const c = a.cells.find((x) => x.cell === cell)!;
   const name = `${cellName(n, cell)} (cell)`;
   if (c.placed) return { tone: 'open', tag: 'Filled in', headline: `${name}: ${c.placed}`, detail: 'Check compares it with the solution.' };

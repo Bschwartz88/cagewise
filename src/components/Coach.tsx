@@ -6,7 +6,7 @@ import { digits, fullMask } from '../engine/bits';
 import { joinWords } from '../engine/logic';
 import type { Cell } from '../engine/types';
 import { percent, type Analysis } from '../coach/analyze';
-import { cellAnswer } from '../coach/cell';
+import { cageDetail, cellAnswer } from '../coach/cell';
 import { whyNot, wrongNotes } from '../coach/cannot';
 import { whyNoCombo } from '../coach/facts';
 import { explain, unevenly, weightText } from '../coach/why';
@@ -93,7 +93,7 @@ function Lines({ title, items }: { title: string; items: string[] }) {
 const NOTE_CAP = 4;
 
 /** Why a digit the player may expect isn't on offer. */
-function WhyNot({ n, a, cell, notes }: { n: number; a: Analysis; cell: Cell; notes: readonly number[] }) {
+function WhyNot({ n, a, cell, notes, told }: { n: number; a: Analysis; cell: Cell; notes: readonly number[]; /** The proofs already on screen above. */ told: string }) {
   const [all, setAll] = useState(false);
   const [rest, setRest] = useState(false);
   const wrong = wrongNotes(n, a, notes, cell);
@@ -115,7 +115,7 @@ function WhyNot({ n, a, cell, notes }: { n: number; a: Analysis; cell: Cell; not
       {others.length > 0 && (
         <>
           <button type="button" className="link" aria-expanded={rest} onClick={() => setRest(!rest)}>Why can't {cellName(n, cell)} be {joinWords(others.map((o) => o.digit), 'or')}?</button>
-          {rest && <ul className="reasons">{groups.map((g) => <li key={g.reason}><b>{joinWords(g.digits)}.</b> {a.detail.includes(g.reason) ? 'The proof above rules this out.' : g.reason}</li>)}</ul>}
+          {rest && <ul className="reasons">{groups.map((g) => <li key={g.reason}><b>{joinWords(g.digits)}.</b> {told.includes(g.reason) ? 'The proof above rules this out.' : g.reason}</li>)}</ul>}
         </>
       )}
     </section>
@@ -189,16 +189,17 @@ export function Coach({ n, a, cell, notes, glossary, onGlossary, budgets, step, 
       <section className={`verdict tone-${mine.tone}`} aria-live="polite" aria-label="This cell">
         <p className="headline">{mine.headline} <span className="tag">{mine.tag}</span></p>
         <p>{mine.detail}</p>
+        {mine.proof && !step?.includes(mine.proof) && <p>{mine.proof}</p>}
       </section>
 
       {k > 1 && (
         <section className={`verdict tone-${tone}`} aria-live="polite" aria-label="The whole cage" data-verdict={a.verdict}>
           <p className="headline">{a.headline} <span className="tag">{word}</span></p>
-          {a.detail && !step?.includes(a.detail) && <p>{a.detail}</p>}
+          {a.detail && !step?.includes(a.detail) && <p>{cageDetail(a, mine.proof)}</p>}
         </section>
       )}
 
-      {k > 1 && <WhyNot key={cell} n={n} a={a} cell={cell} notes={notes} />}
+      {k > 1 && <WhyNot key={cell} n={n} a={a} cell={cell} notes={notes} told={`${mine.proof ?? ''}\n${a.detail}`} />}
 
       {k > 1 && openCells > 0 && a.hardCombos.length > 0 && (
         <section>

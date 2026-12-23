@@ -2,7 +2,15 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
-## 23 Dec 2026, Claude Code: end of session, start here
+## 23 Dec 2026, Claude Code: each digit of a cell tried against its row, not published
+- State: committed locally, not pushed; pushing publishes the site, so ask first. 79 unit and 58 browser tests pass; the owner's third board is a test in both.
+- Why: the coach leaned toward 7 in R2C1. Row 2 left 10 for R2C1, R2C6 and R2C7, and the row test accepted {1, 2} for the last two although neither could be 1. It checked which digits were free, not what those cells could hold.
+- Now: `cellCases` and `cellRule` in `src/coach/tests.ts` try each digit of one cell with the real candidates of the line's other open cells (up to four cells, four digits each). The cell's panel tells the proof (`src/coach/cell.ts`); the cage's text then gives only the result. A proof told once is no longer repeated in the same text.
+- Checked with a throwaway probe: no true solution ruled out in 5,307 cages on the three sizes. Cages settled on an empty board did not change (7x7 139, 8x8 130, 9x9 103, on 24 puzzles each).
+- By design: the coach looks a fixed distance, so on the owner's board R2C6 and R2C7 settle only after the 1 is placed.
+- Known: the longest proof seen grew from 1,275 to 1,514 characters (measured before the repeats were cut). The test uses hard math only, not pencil marks.
+
+## 23 Dec 2026, Claude Code: end of session (before the cell test)
 - State: everything is live. The published code is `d0acb38`; its workflow passed, and `scripts/live.mjs` passed on the live site in Chrome and a simulated iPhone. Later commits are notes only and not pushed. Pushing them republishes the site, so ask first.
 - What the owner wants from the coach: a proof a person can follow. Name the few options, try each, say which fails and why. When they send a screenshot of a confusing text, turn that board into a test first. Two are in `test/review.test.ts`: "works a column through case by case" and "tries each option of a cage against the row total".
 - An old screenshot can show old wording: the app keeps an offline copy until it is closed and reopened. "Row and column totals" in the coach means a version from 23 Dec 2026 or later.

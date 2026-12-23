@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeCage, percent } from '../src/coach/analyze';
 import { whyNot } from '../src/coach/cannot';
+import { cageDetail, cellAnswer } from '../src/coach/cell';
 import { nextStep } from '../src/coach/next';
 import { elimination, hardFacts, lineBudget, story, whyNoCombo } from '../src/coach/facts';
 import { explain } from '../src/coach/why';
@@ -107,6 +108,36 @@ describe('hard math reaches further, by proof only', () => {
     expect(lineBudget(g, b.values, 0)).toBe(proof);
     // The rest of the row learns from it too.
     for (const id of [2, 3]) expect(analyzeCage(g, b, id).cells[0].hardMask & ~((1 << 3) | (1 << 7))).toBe(0);
+  });
+  // The owner's third board: the row total allowed {1, 2} for two cells that can't be 1, so the coach leaned toward a 7 that can't be there.
+  it('tries each digit of a cell against what the other cells in its row can be', () => {
+    const g = gridOf(7, ['+', 13, [1, 1], [2, 1], [3, 1]], ['+', 16, [1, 2], [1, 3], [1, 4], [1, 5]], ['×', 6, [1, 6], [2, 6]], ['=', 6, [1, 7]], ['=', 4, [2, 2]],
+      ['+', 14, [2, 3], [2, 4], [2, 5]], ['×', 6, [2, 7], [3, 7]], ['=', 6, [3, 2]], ['+', 14, [3, 3], [3, 4], [4, 4]], ['+', 8, [3, 5], [3, 6], [4, 5]],
+      ['÷', 2, [4, 1], [4, 2]], ['=', 3, [5, 1]], ['×', 30, [5, 5], [5, 6]]);
+    const b = boardOf(7, [[1, 7, 6], [2, 2, 4], [3, 2, 6], [5, 1, 3]], [[1, 6, [1, 2, 3]], [2, 6, [2, 3, 6]], [2, 7, [2, 3]], [3, 7, [2, 3]]]);
+    const proof = ['Row 2 adds up to 28. In it, the placed digits take 4 and the 14+ cage at R2C3 takes 14. That leaves 10 for R2C1, R2C6 and R2C7.',
+      'R2C1 can only be 1, 2, 6 or 7. R2C6 can only be 3 or 6. R2C7 can only be 2 or 3.',
+      'If R2C1 is 1: 10 − 1 leaves 9 for R2C6 and R2C7, so R2C6 is 6 and R2C7 is 3.',
+      'If R2C1 is 2: 10 − 2 leaves 8 for R2C6 and R2C7. Without another 2, they can make only 9. Impossible.',
+      'If R2C1 is 6: 10 − 6 leaves 4 for R2C6 and R2C7. Without another 6, they can make only 5. Impossible.',
+      'If R2C1 is 7: 10 − 7 leaves 3 for R2C6 and R2C7, but they can make only 5, 8 or 9. Impossible.',
+      'So R2C1 is 1.'].join('\n');
+    const a = analyzeCage(g, b, 0);
+    expect(whyNot(7, a, at(7, 2, 1), 7)).toBe(proof);
+    expect(a.moves).toEqual([{ cell: at(7, 1, 1), digit: 5 }, { cell: at(7, 2, 1), digit: 1 }, { cell: at(7, 3, 1), digit: 7 }]);
+    expect(a.detail).toContain(proof);
+    expect(lineBudget(g, b.values, 1, at(7, 2, 1))).toBe(proof);
+    // The cell's own panel tells it, and then the cage's text only gives the result.
+    expect(cellAnswer(7, a, at(7, 2, 1))).toMatchObject({ tone: 'sure', headline: 'R2C1 (cell): 1', proof });
+    expect(cageDetail(a, proof)).toContain('\nSo R2C1 is 1, by the proof above.\n');
+    // Nor does the cage's text give any proof twice.
+    const told = a.detail.split('\n');
+    expect(new Set(told).size).toBe(told.length);
+    expect(a.detail.split('Row 1 adds up to 28.')).toHaveLength(2);
+    // The coach looks a fixed distance, so the other two cells settle once the 1 is on the board.
+    b.values[at(7, 2, 1)] = 1;
+    expect(analyzeCage(g, b, 2).moves).toContainEqual({ cell: at(7, 2, 6), digit: 6 });
+    expect(analyzeCage(g, b, 6).moves).toContainEqual({ cell: at(7, 2, 7), digit: 3 });
   });
   it('tells what every open cage has left, at every size', () => {
     const values = p9.solution.map((d, c) => (c % 3 ? 0 : d));

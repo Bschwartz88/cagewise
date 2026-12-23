@@ -202,7 +202,7 @@ export default function App() {
     : bad.cages.size ? 'A full cage misses its target.'
     : game.extra.length ? `${game.extra.length + 1} cells selected. Digits go in as notes.`
     : `${filled} of ${puzzle.n ** 2} placed`);
-  const budgets = linesOf(puzzle.n, game.selected).flatMap((l) => lineBudget(puzzle, game.values, l) ?? []);
+  const budgets = linesOf(puzzle.n, game.selected).flatMap((l) => lineBudget(puzzle, game.values, l, game.selected) ?? []);
   const coach = <Coach key={analysis.cage.id} n={puzzle.n} a={analysis} cell={game.selected} notes={game.notes} budgets={budgets} glossary={prefs.glossary} onGlossary={(glossary) => setPrefs({ glossary })} step={live?.text ?? null} onStep={showStep} onStepDone={() => setStep(null)} />;
   const marks = Array.from({ length: puzzle.n }, (_, i) => i);
   const at = [Math.floor(game.selected / puzzle.n), game.selected % puzzle.n];

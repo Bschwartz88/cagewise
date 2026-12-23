@@ -4,13 +4,13 @@ import { cagePlace, capital, claimedDigits, joinWords, type Technique } from '..
 import { totals, totalText } from '../engine/totals';
 import { arrangements, distinctCombos } from '../engine/tuples';
 import type { Cage, Cell, Grid } from '../engine/types';
-import { budget, budgetRule, caseRule, lineCases, neighborRule, remainder } from './tests';
+import { budget, budgetRule, caseRule, cellRule, lineCases, neighborRule, remainder } from './tests';
 
 /** A digit an open cell can't hold because of something outside its cage. */
 export interface Bar { cell: Cell; digit: number; reason: () => string }
 
 /** Something the cage as a whole must satisfy, such as "one of these cells holds the row's 7". */
-export interface Rule { cells: Cell[]; technique: Technique; keep: (a: readonly number[]) => boolean; reason: () => string }
+export interface Rule { cells: Cell[]; technique: Technique; keep: (a: readonly number[]) => boolean; reason: () => string; /** The cell whose digits it tries one by one. */ about?: Cell }
 
 export interface Claimed { cage: Cage; line: number; mask: number; /** What it rules out here that nothing before it did. */ cut: number; at: Cell[] }
 
@@ -174,7 +174,8 @@ export function hardFacts(grid: Grid, values: readonly number[], index: number):
   }
   if (facts.fits.length && lines.length) {
     const options = lv.near.map((f, i) => (i === index ? facts.fits : f.fits));
-    // One pass each, easiest to follow first: a cage's options tried in a line, line budgets, wider totals, then neighbours.
+    // One pass each, easiest to follow first: a cage's options tried in a line, line budgets,
+    // single cells tried against what their line can still hold, wider totals, then neighbours.
     // Its own options are tried first, then those of the cages it shares a line with.
     for (const lead of [index, ...cages.keys()]) for (const line of lines) {
       if (!facts.fits.length) break;
@@ -186,6 +187,17 @@ export function hardFacts(grid: Grid, values: readonly number[], index: number):
       const r = budgetRule(n, cages, options, values, line, index);
       if (r) add({ cells: r.cells, technique: 'total', keep: r.keep, reason: () => r.text });
       options[index] = facts.fits;
+    }
+    for (const line of lines) {
+      const b = budget(n, cages, options, values, line);
+      if (!b) continue;
+      const mine = b.cells.filter((c) => cells.includes(c));
+      for (const lead of [...mine, ...b.cells.filter((c) => !mine.includes(c))]) {
+        if (!facts.fits.length) break;
+        const r = cellRule(n, cages, options, values, line, b, index, lead);
+        if (r) add({ cells: r.cells, technique: 'total', keep: r.keep, reason: () => r.text, about: r.about });
+        options[index] = facts.fits;
+      }
     }
     for (const t of totals(n, cages, options, lv.masks, index)) {
       add({ cells: t.cells, technique: 'total', keep: t.parts.find((p) => p.cage === index)!.keep, reason: () => totalText(n, t, cages) });
@@ -203,8 +215,11 @@ export function hardFacts(grid: Grid, values: readonly number[], index: number):
   return facts;
 }
 
-/** What a row or column has left once every known share is taken off. */
-export function lineBudget({ n, cages }: Grid, values: readonly number[], line: number): string | null {
+/** What a row or column has left once every known share is taken off, for `cell` first if one is given. */
+export function lineBudget({ n, cages }: Grid, values: readonly number[], line: number, cell?: Cell): string | null {
+  const home = cages.findIndex((c) => cell !== undefined && c.cells.includes(cell));
+  const own = home < 0 ? undefined : hardFacts({ n, cages }, values, home).rules.find((r) => r.about === cell && r.cells.every((c) => linesOf(n, c).includes(line)));
+  if (own) return own.reason();
   const options = level({ n, cages }, values).near.map((f) => f.fits);
   // When trying one cage's options settles something, that is the test to suggest. The one with the fewest to try wins.
   const best = cages.flatMap((_, i) => lineCases(n, cages, options, values, line, i) ?? []).sort((a, b) => a.works.length - b.works.length || a.text.length - b.text.length)[0];
@@ -350,7 +365,10 @@ export function story(n: number, f: Facts, moves: { cell: Cell; digit: number }[
       : digits(digitsLeft & ~bit(m.digit)).filter((d) => !said(m.cell, d)).flatMap((d) => {
       if (barred(m.cell, d)) return [told(m.cell, d)];
       const r = ruling(n, f, m.cell, d);
-      return r && !items.some((x) => x.text().includes(r.text)) ? [`${d} can't go in ${cellName(n, m.cell)}: ${r.text}`] : [];
+      if (!r || items.some((x) => x.text().includes(r.text))) return [];
+      // A proof told above isn't told again.
+      const rest = items.reduce((t, x) => t.replace(x.text(), '').replace(/ {2,}/g, ' '), r.text).trim();
+      return [`${d} can't go in ${cellName(n, m.cell)}: ${rest}${rest === r.text ? '' : ' See above.'}`];
     });
     for (const text of why) if (!out.includes(text)) out.push(text);
   }
