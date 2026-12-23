@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeCage } from '../src/coach/analyze';
+import { analyzeCage, liveNotes, percent } from '../src/coach/analyze';
+import { cellAnswer } from '../src/coach/cell';
+import { explain } from '../src/coach/why';
 import { nextStep } from '../src/coach/next';
 import { generatePuzzle } from '../src/generator/generate';
 import { boardOf, gridOf } from './helpers';
@@ -23,9 +25,9 @@ describe('hard math', () => {
     expect(odds(a, 3).hard).toBe(1);
     expect(odds(a, 4).hard).toBe(0);
   });
-  it('odds are the share of remaining combinations', () => {
+  it('odds are the share of remaining arrangements', () => {
     const a = analyzeCage(gridOf(7, ['+', 7, [1, 1], [1, 2]]), boardOf(7), 0); // 16 25 34
-    expect(odds(a, 1)).toMatchObject({ hits: 1, hard: 1 / 3 });
+    expect(odds(a, 1)).toMatchObject({ hits: 2, hard: 1 / 3 });
     expect(a.verdict).toBe('guess');
     expect(says(a)).toMatch(/3 equally valid combinations/);
     expect(a.detail).toMatch(/Try narrowing down Row \d or Column \d first/);
@@ -110,8 +112,67 @@ describe('verdicts', () => {
     expect(lean.hardCombos).toEqual([[1, 8, 9], [2, 4, 9], [3, 4, 6]]);
     expect(lean.verdict).toBe('lean');
     expect(lean.headline).toBe('Leans toward 4 and 9');
-    expect(says(lean)).toContain('Out of 3 valid combinations for this 72× cage, 4 appears in 2 (66.7%).');
+    expect(says(lean)).toContain('Out of 18 valid arrangements for this 72× cage, 4 appears in 12 (66.7%).');
     expect(says(lean)).toMatch(/still a guess/);
+  });
+});
+
+// The owner's board of 23 Dec 2026: the coach's advice about the bent 28× cage was misread.
+describe('the bent 28× cage', () => {
+  const g = gridOf(7, ['×', 28, [6, 6], [6, 7], [7, 7]]);
+  const b = boardOf(7, [[3, 2, 4], [3, 3, 3], [4, 2, 5], [4, 3, 7], [4, 4, 6], [5, 3, 4], [7, 1, 3], [7, 2, 1]],
+    [[7, 7, [2, 4, 7]], [6, 1, [1, 4, 5]], [6, 2, [3, 6]], [6, 3, [2, 5]], [7, 3, [2, 5]]]);
+  const a = analyzeCage(g, b, 0);
+  const [r6c6, r6c7, r7c7] = g.cages[0].cells;
+  it('answers for the selected cell, so each cell reads differently', () => {
+    expect(cellAnswer(7, a, r7c7)).toMatchObject({ tag: 'Not settled', headline: 'R7C7 can be 2, 4 or 7' });
+    expect(cellAnswer(7, a, r6c6).headline).toBe('R6C6 can be 1, 2, 4 or 7');
+    expect(cellAnswer(7, a, r6c7).headline).toBe('R6C7 can be 1, 4 or 7');
+    expect(a.headline).toBe('This cage must contain 7');
+    expect(a.detail).toContain('for the cage as a whole');
+  });
+  it('gives a digit the same odds in both panels', () => {
+    const inCell = (c: number, d: number) => a.cells.find((x) => x.cell === c)!.odds.find((o) => o.digit === d)?.p ?? 0;
+    expect(a.fits).toHaveLength(5);
+    expect(odds(a, 2).hard).toBeCloseTo(0.2);
+    expect(odds(a, 2).leaning).toBeCloseTo(inCell(r7c7, 2)); // a 2 here always comes as a pair
+    expect(odds(a, 1).leaning).toBeCloseTo(inCell(r6c6, 1) + inCell(r6c7, 1));
+  });
+  it('shows working that ends in the number on screen', () => {
+    for (const c of a.cells) for (const o of c.odds) {
+      const w = explain(7, a, o.digit, c.cell);
+      expect(w.answer).toBe(percent(o.p));
+      expect(w.lines.at(-1)).toContain(`= ${percent(o.p)}.`);
+    }
+    for (const o of a.odds) expect(explain(7, a, o.digit).answer).toBe(percent(o.leaning));
+    const why = explain(7, a, 2, r7c7);
+    expect(why.lines[0]).toContain('1 ÷ 5 = 20%');
+    expect(why.lines.join('\n')).toContain('R7C3 in Row 7 is noted {2, 5}, so 2 in R7C7 counts × 1/2.');
+  });
+});
+
+describe('cell answers', () => {
+  const g = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
+  const say = (b: ReturnType<typeof boardOf>) => cellAnswer(7, analyzeCage(g, b, 0), 0);
+  it('separates proof from notes', () => {
+    expect(say(boardOf(7, [[5, 1, 5]]))).toMatchObject({ tone: 'sure', headline: 'R1C1 is 7' });
+    expect(say(boardOf(7, [], [[1, 1, [7]]]))).toMatchObject({ tone: 'if', headline: 'R1C1 is 7' });
+    expect(say(boardOf(7, [], [[1, 1, [3]]])).tone).toBe('bad');
+    expect(say(boardOf(7, [[1, 1, 5]])).headline).toBe('R1C1 holds 5');
+  });
+});
+
+describe('outdated notes', () => {
+  it('are ignored by the coach and never become a step', () => {
+    const b = boardOf(7, [[1, 5, 5]], [[1, 1, [5, 7]], [3, 5, [1, 5]]]);
+    expect(liveNotes(7, b)[0]).toBe(1 << 7);
+    expect(liveNotes(7, b)[18]).toBe(1 << 1);
+    for (const p of [generatePuzzle(7, 'medium', 41)]) {
+      const full = p.solution.map(() => 254); // every note in every cell
+      const values = p.solution.map((d, i) => (i < 7 ? d : 0));
+      const step = nextStep(p, { values, notes: full });
+      expect(step.kind === 'step' && step.technique).not.toBe('placed');
+    }
   });
 });
 

@@ -1,7 +1,7 @@
 import { bit, count, digits, has } from '../engine/bits';
 import { cageLabel, cellName, colOf, lineCells, lineName, linesOf, peers, rowOf } from '../engine/lines';
 import { cagePlace, claimedDigits, joinWords, nakedSubsets } from '../engine/logic';
-import { arrangements, comboKey, distinctCombos } from '../engine/tuples';
+import { arrangements, distinctCombos } from '../engine/tuples';
 import type { Board, Cage, Cell, Grid } from '../engine/types';
 
 export type Verdict =
@@ -16,7 +16,7 @@ export type Verdict =
 
 export interface DigitOdds {
   digit: number;
-  /** Remaining combinations that use the digit in an open cell. */
+  /** Arrangements that fit hard math and use the digit in an open cell. */
   hits: number;
   hard: number;
   /** The same share once pencil marks are counted. */
@@ -31,6 +31,18 @@ export interface CellOdds {
   odds: { digit: number; p: number }[];
 }
 
+/** One way to fill the cage that hard math allows, in the order of `cage.cells`. */
+export interface Fit {
+  digits: number[];
+  /** False when the notes rule it out. */
+  live: boolean;
+  /** 1, or less when other cells' notes compete for its digits. 0 when ruled out. */
+  weight: number;
+}
+
+/** Another cell's notes compete for a digit this cage could use. */
+export interface Claim { cell: Cell; digit: number; rival: Cell; mask: number }
+
 export interface Analysis {
   cage: Cage;
   verdict: Verdict;
@@ -40,6 +52,9 @@ export interface Analysis {
   allCombos: number[][];
   hardCombos: number[][];
   notesCombos: number[][];
+  /** Every arrangement hard math allows. Both odds panels are counted from this one list. */
+  fits: Fit[];
+  claims: Claim[];
   odds: DigitOdds[];
   cells: CellOdds[];
   moves: { cell: Cell; digit: number }[];
@@ -70,11 +85,16 @@ function placedFits({ n }: Grid, { values }: Board, cage: Cage): number[][] {
   return arrangements(n, cage).filter((a) => a.every((d, k) => !has(blocked[k], d)));
 }
 
+/** Notes less the digits already placed on the same lines, so an outdated note can't mislead the coach. */
+export const liveNotes = (n: number, { values, notes }: Board): number[] =>
+  notes.map((m, c) => (m && !values[c] ? peers(n, c).reduce((x, p) => (values[p] ? x & ~bit(values[p]) : x), m) : 0));
+
 const unionAt = (fits: number[][], k: number) => fits.reduce((m, a) => m | bit(a[k]), 0);
 
 export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis {
   const { n, cages } = grid;
-  const { values, notes } = board;
+  const { values } = board;
+  const notes = liveNotes(n, board);
   const cage = cages.find((c) => c.id === cageId)!;
   const { cells } = cage;
   const open = cells.flatMap((c, k) => (values[c] ? [] : [k]));
@@ -198,31 +218,24 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
   };
   const weightOf = (a: number[]) => open.reduce((w, k) => w * roomFor(cells[k], a[k]), 1);
   const weighed = noteFits.map((a) => ({ a, w: weightOf(a) }));
-  // A combination weighs the average of its arrangements, so with no notes every one weighs the same.
-  const byCombo = new Map<string, { sum: number; k: number; mask: number }>();
-  for (const { a, w } of weighed) {
-    const key = comboKey(a);
-    const e = byCombo.get(key) ?? { sum: 0, k: 0, mask: 0 };
-    e.sum += w;
-    e.k++;
-    e.mask |= open.reduce((m, k) => m | bit(a[k]), 0);
-    byCombo.set(key, e);
-  }
-  const total = [...byCombo.values()].reduce((s, e) => s + e.sum / e.k, 0);
-  const openSets = distinctCombos(hardFits.map((a) => open.map((k) => a[k])));
+  const total = weighed.reduce((x, y) => x + y.w, 0);
+  const uses = (a: number[], d: number) => open.some((k) => a[k] === d);
   const odds: DigitOdds[] = Array.from({ length: n }, (_, i) => {
     const digit = i + 1;
-    const hits = openSets.filter((s) => s.includes(digit)).length;
-    const share = [...byCombo.values()].reduce((s, e) => (has(e.mask, digit) ? s + e.sum / e.k : s), 0);
-    return { digit, hits, hard: openSets.length ? hits / openSets.length : 0, leaning: total ? share / total : 0 };
+    const hits = hardFits.filter((a) => uses(a, digit)).length;
+    const share = weighed.reduce((x, { a, w }) => (uses(a, digit) ? x + w : x), 0);
+    return { digit, hits, hard: hardFits.length ? hits / hardFits.length : 0, leaning: total ? share / total : 0 };
   });
-  const allWeight = weighed.reduce((s, x) => s + x.w, 0);
+  const weights = new Map(weighed.map((x) => [x.a, x.w]));
+  const fitList: Fit[] = hardFits.map((a) => ({ digits: a, live: weights.has(a), weight: weights.get(a) ?? 0 }));
+  const claims: Claim[] = open.flatMap((k) => digits(unionAt(noteFits, k)).flatMap((digit) =>
+    contention(cells[k], digit).map((rival) => ({ cell: cells[k], digit, rival, mask: notes[rival] }))));
   const cellOdds: CellOdds[] = cells.map((cell, k) => ({
     cell,
     placed: values[cell],
     hardMask: unionAt(hardFits, k),
     odds: digits(unionAt(noteFits, k))
-      .map((digit) => ({ digit, p: weighed.reduce((s, x) => (x.a[k] === digit ? s + x.w : s), 0) / allWeight }))
+      .map((digit) => ({ digit, p: weighed.reduce((s, x) => (x.a[k] === digit ? s + x.w : s), 0) / total }))
       .sort((x, y) => y.p - x.p),
   }));
 
@@ -231,15 +244,14 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
     const rivals = [...new Set(open.flatMap((k) => (noteFits.some((a) => a[k] === o.digit) ? contention(cells[k], o.digit) : [])))];
     if (!rivals.length) continue;
     const top = rivals.reduce((a, b) => (count(notes[b]) < count(notes[a]) ? b : a));
-    const plain = notesCombos.length ? distinctCombos(noteFits.map((a) => open.map((k) => a[k]))) : [];
-    const was = plain.length ? plain.filter((s) => s.includes(o.digit)).length / plain.length : 0;
+    const was = noteFits.length ? noteFits.filter((a) => uses(a, o.digit)).length / noteFits.length : 0;
     if (Math.abs(was - o.leaning) < 0.0005) continue;
     leans.push(`${o.digit} is also noted in ${rivals.length === 1 ? cellName(n, top) : `${rivals.length} other cells on these lines`}. ${rivals.length === 1 ? 'That cell' : `The strongest, ${cellName(n, top)},`} is ${braces(digits(notes[top]))}, a ${percent(1 / Math.max(2, count(notes[top])))} claim. ${o.leaning < was
       ? `With all notes counted, ${o.digit} falls from ${percent(was)} to ${percent(o.leaning)}.`
       : `The other digits are contested more, so ${o.digit} still rises from ${percent(was)} to ${percent(o.leaning)}.`}`);
   }
 
-  const out = { cage, allCombos, hardCombos, notesCombos, odds, cells: cellOdds, hard, fromNotes, leans, usesNotes };
+  const out = { cage, allCombos, hardCombos, notesCombos, fits: fitList, claims, odds, cells: cellOdds, hard, fromNotes, leans, usesNotes };
   const say = (verdict: Verdict, headline: string, detail: string, moves: Analysis['moves'] = []): Analysis => ({ ...out, verdict, headline, detail, moves });
 
   // Verdict, strongest first.
@@ -267,7 +279,7 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
   const forcedNotes = forcedIn(noteFits);
   if (forcedNotes.length) return say('forced-notes', `Place ${moveText(forcedNotes)}`, 'This rests on your pencil marks, not on hard math alone.', forcedNotes);
   const sure = surelyIn(hardFits);
-  if (sure.length) return say('digits', `This cage must contain ${joinWords(sure)}`, `That is certain. Where ${sure.length === 1 ? 'it goes' : 'each one goes'} isn't settled yet, so there is nothing to place.`);
+  if (sure.length) return say('digits', `This cage must contain ${joinWords(sure)}`, `That is certain for the cage as a whole. Which of its ${open.length} open cells ${sure.length === 1 ? `holds the ${sure[0]}` : 'holds which digit'} isn't settled yet, so there is nothing to place.`);
   const sureNotes = surelyIn(noteFits);
   if (sureNotes.length) return say('digits-notes', `This cage must contain ${joinWords(sureNotes)}`, 'The digits follow from your pencil marks. Their order is still open.');
 
@@ -279,7 +291,7 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
     const hits = leaders.map((o) => o.digit);
     const evidence = usesNotes
       ? `${top.digit} stands at ${percent(top.leaning)} with your notes counted (${percent(top.hard)} on hard math).`
-      : `Out of ${openSets.length} valid combinations for this ${label} cage, ${top.digit} appears in ${top.hits} (${percent(top.hard)}).`;
+      : `Out of ${hardFits.length} valid arrangements for this ${label} cage, ${top.digit} appears in ${top.hits} (${percent(top.hard)}).`;
     return say('lean', `Leans toward ${joinWords(hits)}`, `${evidence} A lean isn't proof: placing it now is still a guess.`);
   }
 

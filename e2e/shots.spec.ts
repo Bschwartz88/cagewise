@@ -17,6 +17,9 @@ for (const theme of ['light', 'dark'])
     const phone = (await analyze.count()) > 0;
     if (phone) { await page.screenshot(at('board')); await analyze.click(); await page.waitForTimeout(350); }
     await page.screenshot(at('coach'));
+    await page.locator('.shape-cell li button').first().click();
+    await page.screenshot(at('why'));
+    await page.locator('.why').getByRole('button', { name: 'Close' }).click();
     await page.locator('.coach').evaluate((e) => { e.parentElement!.scrollTop = 420; });
     await page.screenshot(at('coach-lower'));
     await page.getByRole('button', { name: 'Show a useful step' }).click();

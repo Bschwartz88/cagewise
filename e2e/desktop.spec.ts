@@ -59,6 +59,103 @@ test('plays a whole puzzle from useful steps alone, then a wrong digit is caught
   await expect(page.getByText('1 wrong digit, underlined on the board.')).toBeVisible();
 });
 
+test('shift+click selects cells that take notes together, and All notes fills them', async ({ page }) => {
+  await open(page, p);
+  await cell(page, 8).click();
+  await cell(page, 9).click({ modifiers: ['Shift'] });
+  await expect(page.getByText('2 cells selected.')).toBeVisible();
+  await page.keyboard.press('7');
+  await page.keyboard.press('5');
+  for (const i of [8, 9]) await expect(cell(page, i)).toHaveAccessibleName(/notes 5 7/);
+  await page.getByRole('button', { name: 'All notes' }).click();
+  for (const i of [8, 9]) await expect(cell(page, i)).toHaveAccessibleName(/notes 1 2 3 4 5 6 7/);
+  await page.keyboard.press('Escape');
+  await expect(cell(page, 9)).toHaveAttribute('aria-selected', 'false');
+  await expect(page.getByRole('button', { name: 'All notes' })).toBeDisabled();
+});
+
+test('placing a digit leaves other notes alone unless the setting is on', async ({ page }) => {
+  await open(page, p);
+  await cell(page, 1).click();
+  await page.keyboard.press('Shift+Digit3');
+  await cell(page, 0).click();
+  await page.keyboard.press('3');
+  await expect(cell(page, 1)).toHaveAccessibleName(/notes 3/);
+  await page.keyboard.press('3');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel(/Clear notes when I place/).check();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.keyboard.press('3');
+  await expect(cell(page, 1)).not.toHaveAccessibleName(/notes/);
+});
+
+test('hovering a percentage shows the working, and a click keeps it', async ({ page }) => {
+  await open(page, p);
+  const c = p.cages.find((x) => x.cells.length > 2)!;
+  await cell(page, c.cells[0]).click();
+  const first = page.locator('.shape-cell li button').first();
+  const card = page.locator('.why');
+  await first.hover();
+  await expect(card).toContainText('Hard math allows');
+  await page.locator('.glossary').hover();
+  await expect(card).toHaveCount(0);
+  await first.click();
+  await page.locator('.glossary').hover();
+  await expect(card).toBeVisible();
+  const box = (await card.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(900);
+  await card.getByRole('button', { name: 'Close' }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test('a step highlight can be cleared, and the coach can be hidden for good', async ({ page }) => {
+  await open(page, p);
+  await page.getByRole('button', { name: 'Show a useful step' }).click();
+  await expect(page.locator('.is-hint').first()).toBeVisible();
+  await page.getByRole('button', { name: /clear the highlight/ }).click();
+  await expect(page.locator('.is-hint')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show a useful step' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.is-hint')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hide coach' }).click();
+  await expect(page.locator('.coach')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.coach')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show coach' }).click();
+  await expect(page.locator('.coach')).toBeVisible();
+});
+
+test('rulers line up with the grid', async ({ page }) => {
+  await open(page, p);
+  const mid = async (l: ReturnType<typeof cell>) => { const b = (await l.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const target = await mid(cell(page, 7 * 5 + 6));
+  expect((await mid(page.locator('.across span').nth(6)))[0]).toBeCloseTo(target[0], 0);
+  expect(Math.abs((await mid(page.locator('.down span').nth(5)))[1] - target[1])).toBeLessThan(2);
+});
+
+test('solving celebrates once, saves the game and exports it', async ({ page }) => {
+  const values = [...p.solution]; values[0] = 0;
+  await open(page, p, { values, selected: 0 });
+  await page.keyboard.press(String((p.solution[0] % 7) + 1));
+  await page.keyboard.press(String(p.solution[0]));
+  await expect(page.locator('.win')).toContainText('1 slip');
+  await page.waitForTimeout(1200); // the card arrives after the ripple
+  await page.screenshot({ path: '.taste-skill/shots/desktop-win.png' });
+  await page.getByRole('button', { name: 'See the board' }).click();
+  await expect(page.locator('.win')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Solved. Every digit is right.')).toBeVisible();
+  await expect(page.locator('.win')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByText('1 solved game saved')).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save as spreadsheet' }).click()]);
+  expect(file.suggestedFilename()).toBe('cagewise-games.csv');
+  const text = await (await import('node:fs/promises')).readFile((await file.path())!, 'utf8');
+  expect(text.trim().split('\r\n')).toHaveLength(2);
+  expect(text).toContain('"7x7","easy"');
+});
+
 test('makes a new hard 9x9 and works offline after the first visit', async ({ page, context }) => {
   test.setTimeout(60000);
   await page.goto('./');

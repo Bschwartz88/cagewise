@@ -28,12 +28,13 @@ interface Props {
   game: Game;
   bad: { cells: Set<number>; cages: Set<number> };
   hint: Set<number>;
-  onPick: (cell: number) => void;
+  won: boolean;
+  onPick: (cell: number, add: boolean) => void;
   onOpenCoach: () => void;
 }
 
-export const BoardView = memo(function BoardView({ game, bad, hint, onPick, onOpenCoach }: Props) {
-  const { puzzle, values, notes, selected, wrong } = game;
+export const BoardView = memo(function BoardView({ game, bad, hint, won, onPick, onOpenCoach }: Props) {
+  const { puzzle, values, notes, selected, extra, wrong } = game;
   const { n, cages } = puzzle;
   const home: number[] = [];
   cages.forEach((c) => c.cells.forEach((x) => (home[x] = c.id)));
@@ -46,15 +47,16 @@ export const BoardView = memo(function BoardView({ game, bad, hint, onPick, onOp
     if (root.current?.contains(document.activeElement)) root.current.querySelector<HTMLElement>(`[data-cell="${selected}"]`)?.focus();
   }, [selected]);
 
-  const pick = (i: number) => {
+  const pick = (i: number, add: boolean) => {
+    if (add) return onPick(i, true);
     const now = performance.now();
     if (last.current.cage === home[i] && now - last.current.time < 350) onOpenCoach();
     last.current = { cage: home[i], time: now };
-    onPick(i);
+    onPick(i, false);
   };
 
   return (
-    <div className="board" ref={root} role="grid" aria-label={`${n} by ${n} puzzle`} style={{ '--n': n } as CSSProperties}>
+    <div className={`board ${won ? 'is-won' : ''}`} ref={root} role="grid" aria-multiselectable="true" aria-label={`${n} by ${n} puzzle`} style={{ '--n': n } as CSSProperties}>
       {Array.from({ length: n }, (_, r) => (
         <div role="row" className="contents" key={r}>
           {Array.from({ length: n }, (_, k) => {
@@ -64,7 +66,7 @@ export const BoardView = memo(function BoardView({ game, bad, hint, onPick, onOp
             const first = cage.cells[0] === i;
             const ds = digits(notes[i]);
             const state = [
-              i === selected ? 'is-selected' : home[i] === home[selected] ? 'in-cage' : aligned(n, i, selected) ? 'in-line' : '',
+              i === selected ? 'is-selected' : extra.includes(i) ? 'is-extra' : home[i] === home[selected] ? 'in-cage' : aligned(n, i, selected) ? 'in-line' : '',
               bad.cells.has(i) ? 'is-bad' : '', wrong.includes(i) ? 'is-wrong' : '', hint.has(i) ? 'is-hint' : '',
             ].join(' ');
             const label = [
@@ -72,7 +74,8 @@ export const BoardView = memo(function BoardView({ game, bad, hint, onPick, onOp
               bad.cells.has(i) ? 'repeats in its line' : '', wrong.includes(i) ? 'wrong' : '',
             ].filter(Boolean).join(', ');
             return (
-              <button key={i} type="button" role="gridcell" data-cell={i} className={`cell ${state}`} aria-label={label} aria-selected={i === selected} tabIndex={i === selected ? 0 : -1} onClick={() => pick(i)}>
+              <button key={i} type="button" role="gridcell" data-cell={i} className={`cell ${state}`} aria-label={label} aria-selected={i === selected || extra.includes(i)} tabIndex={i === selected ? 0 : -1} onClick={(e) => pick(i, e.shiftKey)}
+                style={won ? { '--wait': `${(Math.abs(r - Math.floor(selected / n)) + Math.abs(k - (selected % n))) * 70}ms` } as CSSProperties : undefined}>
                 {first && <span className={`target ${bad.cages.has(cage.id) ? 'is-bad' : ''}`}>{cageLabel(cage)}</span>}
                 {v ? <span className="digit">{v}</span> : ds.length > 0 && (
                   <span className="notes">

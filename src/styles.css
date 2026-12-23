@@ -42,15 +42,22 @@
 
 @layer components {
   .app { @apply grid h-dvh; grid-template-columns: 65fr 35fr; }
+  .app.solo { grid-template-columns: 1fr; }
   .boot { @apply flex h-dvh flex-col items-center justify-center gap-3; }
   .boot h1 { font-size: 24px; font-weight: 650; }
 
   /* The board never outgrows its column or the space the bars and pad leave. */
-  .play { @apply grid min-h-0 min-w-0 justify-center; padding: 16px 24px; grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-columns: min(100%, calc(100dvh - 252px)); }
+  .play { @apply grid min-h-0 min-w-0 justify-center; padding: 16px 24px; grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-columns: min(100%, calc(100dvh - 272px)); }
   .top { @apply flex items-center gap-2 pb-3; }
   .top h1 { @apply flex items-center gap-2.5; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
   .scope { @apply mr-auto pl-2; color: var(--muted); }
   .stage { @apply relative self-start; transition: transform 0.24s ease-out; width: 100%; aspect-ratio: 1; container-type: inline-size; }
+  /* Row and column numbers sit outside the grid. */
+  .ruled { @apply grid self-start; grid-template: 22px auto / 26px minmax(0, 1fr); }
+  .ruler { @apply grid; font-size: 13px; color: var(--muted); }
+  .ruler.across { grid-column: 2; grid-auto-flow: column; grid-auto-columns: 1fr; justify-items: center; }
+  .ruler.down { grid-row: 2; grid-auto-rows: 1fr; align-items: center; }
+  .ruler .on { color: var(--text); font-weight: 650; }
   .veil { @apply absolute inset-0; background: var(--ground); opacity: 0.7; }
   .status { @apply pt-2; color: var(--muted); font-size: 14px; }
   .status.good { color: var(--good); font-weight: 600; }
@@ -71,6 +78,7 @@
   .cell.in-line { background: var(--line); }
   .cell.in-cage { background: var(--cage); }
   .cell.is-selected { background: var(--pick); }
+  .cell.is-extra { background: var(--pick); }
   .cell.is-hint:not(.is-selected) { background: var(--hint); }
   .cell:focus-visible { outline-offset: -4px; z-index: 1; }
   .target { @apply absolute whitespace-nowrap; top: calc(var(--c) * 0.07); left: max(3.5px, calc(var(--c) * 0.08)); font-size: clamp(10.5px, calc(var(--c) * 0.2), 19px); line-height: 0.9; font-weight: 650; }
@@ -78,13 +86,22 @@
   .is-bad > .digit, .target.is-bad { color: var(--bad); }
   .is-wrong > .digit { color: var(--bad); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; }
   .notes { @apply absolute grid; inset: 34% 7% 3%; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); font-size: clamp(9.5px, calc(var(--c) * 0.205), 20px); font-weight: 500; color: var(--muted); }
-  .is-selected .notes, .in-cage .notes, .is-hint .notes { color: var(--text); }
+  .is-selected .notes, .is-extra .notes, .in-cage .notes, .is-hint .notes { color: var(--text); }
+  .is-won .cell { animation: ripple 0.7s ease-out var(--wait) both; }
   .notes i { @apply flex items-center justify-center not-italic; }
   .walls { @apply pointer-events-none absolute inset-0 h-full w-full overflow-visible; }
   .walls path { fill: none; vector-effect: non-scaling-stroke; }
   .walls .thin { stroke: var(--hair); stroke-width: 1px; }
   .walls .thick { stroke: var(--wall); stroke-width: 2.5px; stroke-linecap: square; }
   .board::after { content: ''; @apply pointer-events-none absolute; inset: -1.5px; border: 3px solid var(--wall); }
+
+  .win { @apply absolute z-[6] flex flex-col items-center gap-2 text-center; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, 92%); padding: 22px 20px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); animation: arrive 0.3s ease-out 0.7s both; }
+  .win h2 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+  .win dl { @apply flex flex-wrap justify-center gap-x-5 gap-y-1; padding: 6px 0; }
+  .win dl div { @apply flex gap-1.5; }
+  .win dt { color: var(--muted); }
+  .win dd { font-weight: 600; }
+  .win .actions { @apply w-full; }
 
   /* Number pad */
   .pad { @apply grid gap-1.5 pt-2; grid-template-columns: repeat(calc(var(--n) + 1), minmax(0, 1fr)); }
@@ -114,6 +131,26 @@
   .k-notes { width: 12px; height: 8px; background: var(--bar); }
   .step { background: var(--hint); border-radius: 8px; padding: 12px 14px; }
   .step h3 { padding-bottom: 2px; }
+  .step .btn { margin-top: 10px; background: transparent; border-color: currentColor; }
+  .glossary { margin-top: -14px; font-size: 13px; color: var(--muted); }
+  .glossary b { font-weight: 600; color: var(--text); }
+  .about { @apply flex flex-wrap items-center gap-2; font-size: 14px; font-weight: 550; color: var(--muted); }
+  .hint-line { padding-bottom: 6px; }
+
+  .why { @apply fixed z-20 flex flex-col gap-3 overflow-y-auto; top: var(--top, 12px); right: var(--right); width: 400px; max-height: calc(100dvh - 24px); padding: 16px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); font-size: 14px; }
+  .why:not(.pinned) { pointer-events: none; }
+  .why h3 { font-size: 16px; font-weight: 600; }
+  .why-answer { font-size: 20px; }
+  .why ol { @apply flex flex-col gap-2; }
+  .why table { border-collapse: collapse; }
+  .why th { padding: 2px 6px; font-size: 12px; font-weight: 500; color: var(--muted); text-align: center; }
+  .why td { padding: 2px 6px; text-align: center; border-top: 1px solid var(--border); color: var(--muted); }
+  .why .hit td { color: var(--text); }
+  .why .here { background: var(--cage); font-weight: 650; }
+  .why .out td { text-decoration: line-through; }
+  .why .out .count { text-decoration: none; }
+  .why .count { font-size: 13px; }
+  .why .btn { align-self: flex-start; }
 
   .verdict { @apply flex flex-col items-start gap-1; }
   .verdict .headline { font-size: 19px; line-height: 1.3; font-weight: 600; }
@@ -137,7 +174,10 @@
   .shape { @apply grid w-max; grid-auto-columns: 92px; grid-auto-rows: minmax(92px, auto); padding: 1px; }
   .shape-cell { margin: -1px; border: 2px solid var(--wall); padding: 6px 8px; background: var(--surface); }
   .shape-name { font-size: 12px; color: var(--muted); }
-  .shape-cell li { @apply flex justify-between; font-size: 13px; line-height: 1.4; }
+  .shape-cell.on { background: var(--cage); }
+  .shape-cell li button { @apply flex w-full justify-between; margin: 0 -4px; padding: 0 4px; width: calc(100% + 8px); border-radius: 4px; }
+  .shape-cell li button:hover { background: var(--active); }
+  .shape-cell li { font-size: 13px; line-height: 1.4; }
   .shape-cell li b { font-weight: 600; }
   .shape-cell li span, .shape-cell .more, .shape-none { color: var(--muted); }
   .shape-placed { @apply block text-center; font-size: 34px; line-height: 1.3; font-weight: 500; }
@@ -169,6 +209,11 @@
   .actions { @apply grid grid-cols-2 gap-2; }
   .actions .btn { height: 44px; }
 
+  .switches { @apply flex flex-col gap-4; }
+  .switches label { @apply flex items-start gap-3; }
+  .switches input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+  .switches b { @apply block; font-weight: 600; }
+
   .drawer { @apply fixed inset-x-0 bottom-0 z-10 flex flex-col; visibility: hidden; transform: translateY(100%); transition: transform 0.24s ease-out, visibility 0s 0.24s; background: var(--surface); border-top: 1px solid var(--control); border-radius: 12px 12px 0 0;
     /* Reaches up to the board on tall phones, and never below 56% of a short one. */
     height: max(54dvh, calc(100dvh - 100vw - 66px - env(safe-area-inset-top))); }
@@ -191,12 +236,20 @@
     .pad .erase { grid-column-end: -1; }
     .pad.n8 .erase { grid-column-start: 4; }
     .stage { margin-top: 2px; }
+    .ruled { @apply contents; }
+    .ruler { @apply hidden; }
+    .why { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); left: 8px; right: 8px; width: auto; max-height: 70dvh; }
+    .shape-cell li button { min-height: 28px; align-items: center; }
+    .key-tool { gap: 5px; font-size: 13px; }
     .pad button { height: clamp(44px, 6.4dvh, 58px); }
     .key-digit { font-size: 24px; }
     .key-digit.as-note { font-size: 17px; }
     .odds button { height: 36px; }
     .btn { height: 40px; }
   }
-  @media (max-width: 405px) { .top h1 span { @apply sr-only; } }
-  @media (prefers-reduced-motion: reduce) { .drawer, .drawer.open, .stage { transition: none; } }
+  @media (max-width: 480px) { .top h1 span { @apply sr-only; } }
+  @media (prefers-reduced-motion: reduce) { .drawer, .drawer.open, .stage { transition: none; } .is-won .cell, .win { animation: none; } }
 }
+
+@keyframes ripple { 0% { background: transparent; } 35% { background: var(--good); } 100% { background: var(--sure-bg); } }
+@keyframes arrive { from { opacity: 0; } to { opacity: 1; } }

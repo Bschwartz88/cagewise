@@ -1,4 +1,6 @@
-import { bit } from './engine/bits';
+import { gradeMove, type Move } from './record';
+import { bit, fullMask, has } from './engine/bits';
+import type { Technique } from './engine/logic';
 import { lineCells, peers } from './engine/lines';
 import { satisfies } from './engine/tuples';
 import type { Board, Cell, Puzzle } from './engine/types';
@@ -6,26 +8,41 @@ import type { Board, Cell, Puzzle } from './engine/types';
 export interface Game extends Board {
   puzzle: Puzzle;
   selected: Cell;
+  /** Cells picked with Shift besides `selected`. While there are any, digits go in as notes. */
+  extra: Cell[];
   pencil: boolean;
   past: Board[];
   /** Cells Check found wrong; cleared by the next change. */
   wrong: Cell[];
   checked: boolean;
+  /** What the player did, for the after-game record. */
+  log: Move[];
+  /** Milliseconds of play; long pauses are capped by the caller. */
+  played: number;
+  /** True when recording began part-way through the puzzle. */
+  partial: boolean;
 }
 
-export type Action =
+export type Action = { /** Play time since the last action, in ms. */ dt?: number } & (
   | { type: 'new'; puzzle: Puzzle }
-  | { type: 'select'; cell: Cell }
+  | { type: 'select'; cell: Cell; add?: boolean }
+  | { type: 'single' }
   | { type: 'move'; dr: number; dc: number }
-  | { type: 'digit'; digit: number; note?: boolean }
+  | { type: 'digit'; digit: number; note?: boolean; /** Placing also clears the digit from notes on its lines. */ tidy?: boolean }
+  | { type: 'all-notes' }
   | { type: 'erase' }
   | { type: 'undo' }
   | { type: 'pencil' }
-  | { type: 'check' };
+  | { type: 'check' }
+  | { type: 'tip'; technique: Technique; cell: Cell });
+
+export const picked = (g: Game): Cell[] => [g.selected, ...g.extra];
+/** True when a digit would go in as a note. */
+export const noting = (g: Game) => g.pencil || g.extra.length > 0;
 
 export function newGame(puzzle: Puzzle): Game {
   const blank = () => Array<number>(puzzle.n ** 2).fill(0);
-  return { puzzle, values: blank(), notes: blank(), selected: puzzle.cages.find((c) => c.cells.length > 1)?.cells[0] ?? 0, pencil: false, past: [], wrong: [], checked: false };
+  return { puzzle, values: blank(), notes: blank(), selected: puzzle.cages.find((c) => c.cells.length > 1)?.cells[0] ?? 0, extra: [], pencil: false, past: [], wrong: [], checked: false, log: [], played: 0, partial: false };
 }
 
 const UNDO_LIMIT = 300;
@@ -35,41 +52,77 @@ const change = (g: Game, values: number[], notes: number[]): Game => ({
 });
 
 export function reduce(g: Game, a: Action): Game {
+  if (a.type === 'new') return newGame(a.puzzle);
+  const out = step(g, a);
+  const played = g.played + (a.dt ?? 0);
+  // Every logged move is stamped with the time it happened.
+  const log = out.log === g.log ? out.log : [...out.log.slice(0, -1), { ...out.log[out.log.length - 1], at: Math.round(played) }];
+  return { ...out, log, played };
+}
+
+const note = (g: Game, m: Omit<Move, 'at'>): Game => ({ ...g, log: [...g.log, { at: 0, ...m }] });
+
+function step(g: Game, a: Exclude<Action, { type: 'new' }>): Game {
   const { n } = g.puzzle;
   const c = g.selected;
+  const blanks = picked(g).filter((x) => !g.values[x]);
   switch (a.type) {
-    case 'new':
-      return newGame(a.puzzle);
-    case 'select':
-      return { ...g, selected: a.cell };
+    case 'select': {
+      if (!a.add) return { ...g, selected: a.cell, extra: [] };
+      if (a.cell === c) return g.extra.length ? { ...g, selected: g.extra[0], extra: g.extra.slice(1) } : g;
+      return { ...g, extra: g.extra.includes(a.cell) ? g.extra.filter((x) => x !== a.cell) : [...g.extra, a.cell] };
+    }
+    case 'single':
+      return { ...g, extra: [] };
     case 'move': {
       const r = (Math.floor(c / n) + a.dr + n) % n;
       const k = ((c % n) + a.dc + n) % n;
-      return { ...g, selected: r * n + k };
+      return { ...g, selected: r * n + k, extra: [] };
     }
     case 'digit': {
       if (a.digit < 1 || a.digit > n) return g;
-      if (a.note ?? g.pencil) {
-        if (g.values[c]) return g;
-        return change(g, g.values, g.notes.with(c, g.notes[c] ^ bit(a.digit)));
+      if (a.note || noting(g)) {
+        if (!blanks.length) return g;
+        // A group moves together: the digit leaves only when every cell already has it.
+        const off = blanks.every((x) => has(g.notes[x], a.digit));
+        const notes = [...g.notes];
+        for (const x of blanks) notes[x] = off ? notes[x] & ~bit(a.digit) : notes[x] | bit(a.digit);
+        return note(change(g, g.values, notes), { kind: 'note', cells: blanks, digit: a.digit });
       }
-      if (g.values[c] === a.digit) return change(g, g.values.with(c, 0), g.notes);
+      if (g.values[c] === a.digit) return note(change(g, g.values.with(c, 0), g.notes), { kind: 'clear', cells: [c] });
+      const grade = gradeMove(g.puzzle, g, c, a.digit);
       const notes = [...g.notes];
       notes[c] = 0;
-      for (const p of peers(n, c)) notes[p] &= ~bit(a.digit);
-      return change(g, g.values.with(c, a.digit), notes);
+      if (a.tidy) for (const p of peers(n, c)) notes[p] &= ~bit(a.digit);
+      return note(change(g, g.values.with(c, a.digit), notes), { kind: 'place', cells: [c], digit: a.digit, grade });
     }
-    case 'erase':
-      if (g.values[c]) return change(g, g.values.with(c, 0), g.notes);
-      return g.notes[c] ? change(g, g.values, g.notes.with(c, 0)) : g;
+    case 'all-notes': {
+      if (!blanks.length) return g;
+      const full = fullMask(n);
+      const off = blanks.every((x) => g.notes[x] === full);
+      const notes = [...g.notes];
+      for (const x of blanks) notes[x] = off ? 0 : full;
+      return note(change(g, g.values, notes), { kind: 'note', cells: blanks });
+    }
+    case 'erase': {
+      const cells = picked(g).filter((x) => g.values[x] || g.notes[x]);
+      if (!cells.length) return g;
+      const values = [...g.values];
+      const notes = [...g.notes];
+      // A digit goes first; a second press clears the notes under it.
+      for (const x of cells) { if (values[x]) values[x] = 0; else notes[x] = 0; }
+      return note(change(g, values, notes), { kind: 'clear', cells });
+    }
     case 'undo': {
       const last = g.past.at(-1);
-      return last ? { ...g, ...last, past: g.past.slice(0, -1), wrong: [], checked: false } : g;
+      return last ? note({ ...g, ...last, past: g.past.slice(0, -1), wrong: [], checked: false }, { kind: 'undo' }) : g;
     }
     case 'pencil':
       return { ...g, pencil: !g.pencil };
     case 'check':
-      return { ...g, checked: true, wrong: g.values.flatMap((v, i) => (v && v !== g.puzzle.solution[i] ? [i] : [])) };
+      return note({ ...g, checked: true, wrong: g.values.flatMap((v, i) => (v && v !== g.puzzle.solution[i] ? [i] : [])) }, { kind: 'check' });
+    case 'tip':
+      return note(g, { kind: 'tip', technique: a.technique, cells: [a.cell] });
   }
 }
 
@@ -104,7 +157,7 @@ export function load(): Game | null {
     const digitsOk = (xs: number[]) => xs.length === size && xs.every((v) => Number.isInteger(v) && v >= 0 && v <= g.puzzle.n);
     const cells = g.puzzle.cages.flatMap((c) => c.cells);
     if (![7, 8, 9].includes(g.puzzle.n) || !digitsOk(g.values) || !digitsOk(g.puzzle.solution) || g.notes.length !== size || new Set(cells).size !== size) return null;
-    return { ...newGame(g.puzzle), ...g, selected: g.selected in g.values ? g.selected : 0 };
+    return { ...newGame(g.puzzle), ...g, partial: g.log ? g.partial : g.values.some(Boolean), extra: [], selected: g.selected in g.values ? g.selected : 0 };
   } catch {
     return null;
   }
