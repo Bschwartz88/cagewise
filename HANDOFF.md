@@ -2,20 +2,23 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
+## 23 Dec 2026, Claude Code: end of session, start here
+- State: everything is live. The published code is `d0acb38`; its workflow passed, and `scripts/live.mjs` passed on the live site in Chrome and a simulated iPhone. Later commits are notes only and not pushed. Pushing them republishes the site, so ask first.
+- What the owner wants from the coach: a proof a person can follow. Name the few options, try each, say which fails and why. When they send a screenshot of a confusing text, turn that board into a test first. Two are in `test/review.test.ts`: "works a column through case by case" and "tries each option of a cage against the row total".
+- An old screenshot can show old wording: the app keeps an offline copy until it is closed and reopened. "Row and column totals" in the coach means a version from 23 Dec 2026 or later.
+- Where the wording lives: `story`, `ruling` and `whyNoCombo` in `src/coach/facts.ts`; the tests in `src/coach/tests.ts`; wider totals in `totalText` in `src/engine/totals.ts`.
+- Order matters: `hardFacts` adds the easiest proof first (options tried in a line, line budgets, wider totals, neighbours), and `story` drops the later ones it can do without. Put a new test where a person would try it.
+- After any change to coach math, check two things on 7x7, 8x8 and 9x9: no cage loses its true solution, and the number of cages settled on an empty board barely moves. The test suite covers the first on one puzzle per size. The wider probe was a throwaway script and is not in the repo.
+- The owner asked whether this needs an LLM. It doesn't: the cases are few and complete, so code is exact and works offline.
+- Open: shorten reasons that rest on several other cages (the longest seen was over 1,000 characters), and sums over two or three rows, which are heavy to read.
+- Not tested: a physical iPhone.
+
 ## 23 Dec 2026, Claude Code: each option tried against the row total, published
 - State: published. 78 unit and 57 browser tests pass; the owner's second board is a test in both.
 - Why: three cages were open in Row 1, and the coach only worked with two, so it fell back on "Columns 1 and 2 add up to 56". The owner's test: 3÷ is {1, 3} or {2, 6}; {1, 3} leaves 14 for two cells, which is impossible.
 - Now: `lineCases` and `caseRule` in `src/coach/tests.ts` try up to four sets of one cage in a line, with any number of other cages open, and say what each leaves. "Row and column totals" shows the test for a line when it settles something.
 - Checked: no true digit ruled out in 3,725 cages on the three sizes. Cages settled on an empty board: 7x7 50 to 51, 8x8 48 to 48, 9x9 51 to 55.
 - Known: sums over two or three rows are still used when no single line gives the proof, about 15% less often than before.
-
-## 23 Dec 2026, Claude Code: end of the earlier session
-- State: everything is live. The published code is `64beaa2`; its workflow passed, and `scripts/live.mjs` passed on the live site in Chrome and a simulated iPhone. Later commits are notes only and not pushed. Pushing them republishes the site, so ask first.
-- What the owner wants from the coach: a proof a person can follow. Name the few options, try each, say which fails and why. When they report a confusing text, turn their board into a test first ("works a column through case by case" in `test/review.test.ts` is the model).
-- Where the wording lives: `story`, `ruling` and `whyNoCombo` in `src/coach/facts.ts`; the tests in `src/coach/tests.ts`; totals in `totalText` in `src/engine/totals.ts`.
-- After any change to coach math, check two things on 7x7, 8x8 and 9x9: no cage loses its true solution, and the number of cages settled on an empty board barely moves. A test in `test/review.test.ts` covers the first on one puzzle per size. The wider probe was a throwaway script and is not in the repo.
-- Open: shorten reasons that rest on several other cages (the longest seen was over 1,000 characters), and totals over two or three rows, which are heavy to read.
-- Not tested: a physical iPhone.
 
 ## 23 Dec 2026, Claude Code: more tests in the coach, published
 - State: published. 77 unit and 56 browser tests pass.
