@@ -1,0 +1,38 @@
+# Environments
+.venv/
+venv/
+node_modules/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest_tmp/
+
+# Local state, logs and personal data stay on this PC
+*.log
+.env
+.env.*
+private/
+local/
+
+# Secrets
+*.pem
+*.key
+token*.json
+credentials*.json
+
+# OS and editor files
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+
+# Cagewise
+dist/
+dev-dist/
+.browsers/
+.taste-skill/
+test-results/
+playwright-report/
+*.tsbuildinfo

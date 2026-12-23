@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { analyzeCage } from '../src/coach/analyze';
+import { nextStep } from '../src/coach/next';
+import { generatePuzzle } from '../src/generator/generate';
+import { boardOf, gridOf } from './helpers';
+
+const odds = (a: ReturnType<typeof analyzeCage>, d: number) => a.odds.find((o) => o.digit === d)!;
+const says = (a: ReturnType<typeof analyzeCage>) =>
+  [a.headline, a.detail, ...a.hard, ...a.fromNotes, ...a.leans].join('\n');
+
+describe('hard math', () => {
+  it('explains a cage with one combination', () => {
+    const a = analyzeCage(gridOf(7, ['+', 12, [1, 1], [1, 2]]), boardOf(7), 0);
+    expect(a.verdict).toBe('digits');
+    expect(a.hardCombos).toEqual([[5, 7]]);
+    expect(says(a)).toContain('In a 7×7 grid, a 2-cell 12+ cage has only one valid combination: {5, 7}.');
+  });
+  it('a placed digit removes combinations and is named with its line', () => {
+    const g = gridOf(9, ['×', 24, [1, 2], [2, 2]]); // {3,8} {4,6}
+    const a = analyzeCage(g, boardOf(9, [[7, 2, 6]]), 0);
+    expect(a.hardCombos).toEqual([[3, 8]]);
+    expect(says(a)).toContain('6 is already placed in Column 2');
+    expect(odds(a, 3).hard).toBe(1);
+    expect(odds(a, 4).hard).toBe(0);
+  });
+  it('odds are the share of remaining combinations', () => {
+    const a = analyzeCage(gridOf(7, ['+', 7, [1, 1], [1, 2]]), boardOf(7), 0); // 16 25 34
+    expect(odds(a, 1)).toMatchObject({ hits: 1, hard: 1 / 3 });
+    expect(a.verdict).toBe('guess');
+    expect(says(a)).toMatch(/3 equally valid combinations/);
+    expect(a.detail).toMatch(/Try narrowing down Row \d or Column \d first/);
+  });
+  it('finds a cell that is forced', () => {
+    const g = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
+    const a = analyzeCage(g, boardOf(7, [[5, 1, 5]]), 0);
+    expect(a.verdict).toBe('forced');
+    expect(a.moves).toEqual([{ cell: 0, digit: 7 }, { cell: 1, digit: 5 }]);
+  });
+  it("uses another cage's certain digits without any notes", () => {
+    const g = gridOf(7, ['+', 6, [1, 1], [1, 2]], ['+', 3, [1, 5], [1, 6]]); // {1,5}{2,4} vs {1,2}
+    const a = analyzeCage(g, boardOf(7), 0);
+    expect(a.verdict).toBe('broken'); // both combinations need a 1 or a 2
+    const h = analyzeCage(gridOf(7, ['+', 7, [1, 1], [1, 2]], ['+', 3, [1, 5], [1, 6]]), boardOf(7), 0);
+    expect(h.hardCombos).toEqual([[3, 4]]);
+    expect(says(h)).toContain('The 3+ cage at R1C5 must use 1 and 2 in Row 1');
+  });
+  it('counts only the open cells once part of the cage is filled', () => {
+    const g = gridOf(9, ['+', 15, [1, 1], [1, 2], [1, 3]]);
+    const a = analyzeCage(g, boardOf(9, [[1, 1, 9]]), 0); // 6 left: 15 24
+    expect(a.hardCombos).toEqual([[1, 5, 9], [2, 4, 9]]);
+    expect(a.verdict).toBe('guess');
+    expect(odds(a, 9).hard).toBe(0);
+  });
+  it('reports a finished cage and an impossible one', () => {
+    const g = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
+    expect(analyzeCage(g, boardOf(7, [[1, 1, 5], [1, 2, 7]]), 0).verdict).toBe('solved');
+    expect(analyzeCage(g, boardOf(7, [[1, 1, 3]]), 0).verdict).toBe('broken');
+    expect(analyzeCage(g, boardOf(7, [[1, 1, 5], [1, 2, 5]]), 0).verdict).toBe('broken');
+  });
+});
+
+describe('pencil marks', () => {
+  const g = gridOf(9, ['+', 8, [3, 1], [3, 2]], ['+', 12, [3, 5], [4, 5]], ['+', 12, [3, 8], [4, 8]]);
+  it("matches the brief's pencil pair example", () => {
+    const six = gridOf(9, ['+', 10, [3, 1], [3, 2]], ['+', 12, [3, 5], [4, 5]], ['+', 12, [3, 8], [4, 8]]);
+    const a = analyzeCage(six, boardOf(9, [], [[3, 5, [1, 3]], [3, 8, [1, 3]]]), 0); // 19 28 37 46
+    expect(a.notesCombos).toEqual([[2, 8], [4, 6]]);
+    expect(says(a)).toContain('Row 3 has a {1, 3} pencil pair');
+    expect(a.hardCombos).toHaveLength(4); // hard math is untouched
+  });
+  it('marks a forced move from notes as conditional', () => {
+    const a = analyzeCage(g, boardOf(9, [], [[3, 1, [2, 3]], [3, 2, [5]]]), 0);
+    expect(a.verdict).toBe('forced-notes');
+    expect(a.headline).toMatch(/if your notes are right/i);
+    expect(a.moves).toEqual([{ cell: 18, digit: 3 }, { cell: 19, digit: 5 }]);
+  });
+  it('says when notes leave nothing', () => {
+    const a = analyzeCage(g, boardOf(9, [], [[3, 1, [9]]]), 0);
+    expect(a.verdict).toBe('notes-clash');
+  });
+  it('contention lowers the odds but never proves anything', () => {
+    const a = analyzeCage(g, boardOf(9, [], [[3, 5, [2, 9]]]), 0); // 17 26 35
+    expect(odds(a, 2).hard).toBeCloseTo(1 / 3);
+    expect(odds(a, 2).leaning).toBeCloseTo(0.2);
+    expect(odds(a, 1).leaning).toBeCloseTo(0.4);
+    expect(says(a)).toContain('50%');
+    expect(a.verdict).toBe('guess');
+  });
+  it('with no notes anywhere, leaning odds equal hard odds', () => {
+    for (const o of analyzeCage(g, boardOf(9), 0).odds) expect(o.leaning).toBeCloseTo(o.hard);
+  });
+});
+
+describe('verdicts', () => {
+  it('calls a clear favourite a lean and says it is not proof', () => {
+    const g = gridOf(9, ['+', 23, [1, 1], [1, 2], [1, 3]]); // only 6 8 9
+    expect(analyzeCage(g, boardOf(9), 0).verdict).toBe('digits');
+    const lean = analyzeCage(gridOf(9, ['×', 72, [1, 1], [1, 2], [1, 3]]), boardOf(9), 0); // 189 249 346
+    expect(lean.hardCombos).toEqual([[1, 8, 9], [2, 4, 9], [3, 4, 6]]);
+    expect(lean.verdict).toBe('lean');
+    expect(lean.headline).toBe('Leans toward 4 and 9');
+    expect(says(lean)).toContain('Out of 3 valid combinations for this 72× cage, 4 appears in 2 (66.7%).');
+    expect(says(lean)).toMatch(/still a guess/);
+  });
+});
+
+describe('on real puzzles', () => {
+  const puzzles = ([7, 8, 9] as const).map((n, i) => generatePuzzle(n, 'medium', 40 + i));
+  it('hard certainty is always right along a full solve, and the next step always exists', () => {
+    for (const p of puzzles) {
+      const b = boardOf(p.n);
+      for (let guard = 0; b.values.includes(0); guard++) {
+        expect(guard).toBeLessThan(2000);
+        for (const c of p.cages) {
+          const a = analyzeCage(p, b, c.id);
+          expect(a.verdict).not.toBe('broken');
+          if (a.verdict === 'forced') for (const m of a.moves) expect(m.digit).toBe(p.solution[m.cell]);
+        }
+        const step = nextStep(p, b);
+        expect(step.kind).toBe('step');
+        if (step.kind !== 'step') return;
+        for (const r of step.removed) {
+          const keep = (b.notes[r.cell] || (1 << (p.n + 1)) - 2) & ~r.mask;
+          expect(keep & (1 << p.solution[r.cell])).not.toBe(0);
+          b.notes[r.cell] = keep;
+        }
+        if (step.place) {
+          expect(step.place.digit).toBe(p.solution[step.place.cell]);
+          b.values[step.place.cell] = step.place.digit;
+        }
+      }
+    }
+  });
+  it('analyses any cage in under 5 ms once warm', () => {
+    const p = puzzles[2];
+    const b = boardOf(9, [], [[1, 1, [1, 2]], [1, 2, [1, 2]], [5, 5, [3, 4, 5]]]);
+    p.cages.forEach((c) => analyzeCage(p, b, c.id));
+    const times = p.cages.map((c) => { const t = performance.now(); analyzeCage(p, b, c.id); return performance.now() - t; }).sort((x, y) => x - y);
+    expect(times[times.length >> 1]).toBeLessThan(5);
+  });
+});
