@@ -7,7 +7,7 @@ const levels: [Level, string, string][] = [
   ['hard', 'Hard', 'Adds triples, hidden pairs and line claims'],
 ];
 
-interface Props { open: boolean; n: GridSize; level: Level; replacing: boolean; /** No game yet: this is the first thing the player sees. */ first?: boolean; usual: { n: GridSize; level: Level } | null; onClose: () => void; onStart: (n: GridSize, level: Level, makeUsual: boolean) => void }
+interface Props { open: boolean; n: GridSize; level: Level; replacing: boolean; /** No game yet: the dialog opens the visit. */ first?: boolean; usual: { n: GridSize; level: Level } | null; onClose: () => void; onStart: (n: GridSize, level: Level, makeUsual: boolean) => void }
 
 export function NewPuzzle({ open, n, level, replacing, first = false, usual, onClose, onStart }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -28,7 +28,7 @@ export function NewPuzzle({ open, n, level, replacing, first = false, usual, onC
   return (
     <dialog ref={ref} className="dialog" aria-labelledby="new-title" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       <form onSubmit={(e) => { e.preventDefault(); onStart(size, lv, keep); }}>
-        <h2 id="new-title">{first ? 'Choose your first puzzle' : 'New puzzle'}</h2>
+        <h2 id="new-title">{first ? 'Choose a puzzle' : 'New puzzle'}</h2>
         <fieldset>
           <legend>Size</legend>
           <div className="segments">
@@ -43,7 +43,7 @@ export function NewPuzzle({ open, n, level, replacing, first = false, usual, onC
             <label key={id} className="level"><input type="radio" name="level" checked={lv === id} onChange={() => setLv(id)} /><span><b>{name}</b>{what}</span></label>
           ))}
         </fieldset>
-        {isUsual ? <p className="note">This is your default. It is picked for you each time.</p>
+        {isUsual ? <p className="note">This is your default. Every visit starts with it.</p>
           : <label className="keep"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /><span>Make {size}×{size} {levels.find(([id]) => id === lv)![1]} my default</span></label>}
         <p className="note">Every puzzle has one solution and can be finished without guessing.{replacing ? ' Starting a new one replaces the puzzle on the board.' : ''}</p>
         <div className="actions">

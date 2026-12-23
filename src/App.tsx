@@ -86,7 +86,11 @@ export default function App() {
     w.postMessage({ n, level });
   }, []);
 
-  useEffect(() => () => worker.current?.terminate(), []);
+  useEffect(() => {
+    // A new visit starts the player's default; without one, the dialog below asks.
+    if (!game && prefs.usual) start(prefs.usual.n, prefs.usual.level);
+    return () => worker.current?.terminate();
+  }, []); // eslint-disable-line
   const choose = (n: GridSize, level: Level, makeUsual: boolean) => {
     if (makeUsual) setPrefs({ usual: { n, level } });
     start(n, level);
@@ -182,7 +186,7 @@ export default function App() {
   };
 
   if (!game || !analysis) return <main className="boot"><Mark size={36} /><h1>Cagewise</h1><p role="status">{making}</p>
-    <NewPuzzle open={!making} first n={prefs.usual?.n ?? 7} level={prefs.usual?.level ?? 'easy'} usual={prefs.usual} replacing={false} onClose={() => { if (!making) start(prefs.usual?.n ?? 7, prefs.usual?.level ?? 'easy'); }} onStart={choose} />
+    <NewPuzzle open={!making && !prefs.usual} first n={prefs.usual?.n ?? 7} level={prefs.usual?.level ?? 'easy'} usual={prefs.usual} replacing={false} onClose={() => { if (!making) start(prefs.usual?.n ?? 7, prefs.usual?.level ?? 'easy'); }} onStart={choose} />
   </main>;
   const { puzzle } = game;
   const filled = game.values.filter(Boolean).length;

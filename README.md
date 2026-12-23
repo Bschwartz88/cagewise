@@ -7,6 +7,7 @@ Pick a cell and the coach says what can go there, how likely each digit is, and 
 - Every puzzle has one solution and can be finished by logic alone.
 - "Certain" means hard math. Anything that relies on pencil marks says so.
 - The percentages are the share of possible arrangements that use a digit. An arrangement is one way to fill the cage. They are not proof.
+- Each visit starts a new, empty puzzle; a refresh keeps the one you are playing.
 - Solved games are kept in your browser and can be saved as a spreadsheet from Settings.
 - Everything runs on your device. After the first visit it works offline.
 

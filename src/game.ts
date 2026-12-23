@@ -149,17 +149,19 @@ export function conflicts({ puzzle, values }: Game): { cells: Set<Cell>; cages: 
 
 export const isComplete = (g: Game) => g.values.every((v, i) => v === g.puzzle.solution[i]);
 
+// Kept per tab: a refresh brings the game back, closing the window ends it.
 const KEY = 'cagewise.game.v1';
 export function save(g: Game) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...g, past: g.past.slice(-50) }));
+    sessionStorage.setItem(KEY, JSON.stringify({ ...g, past: g.past.slice(-50) }));
   } catch {
     // Storage can be full or blocked; the game still plays.
   }
 }
 export function load(): Game | null {
   try {
-    const g = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Game | null;
+    localStorage.removeItem(KEY); // older versions kept the game here for good
+    const g = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Game | null;
     if (!g) return null;
     const size = g.puzzle.n ** 2;
     const digitsOk = (xs: number[]) => xs.length === size && xs.every((v) => Number.isInteger(v) && v >= 0 && v <= g.puzzle.n);

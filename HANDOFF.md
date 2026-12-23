@@ -2,6 +2,13 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
+## 23 Dec 2026, Claude Code: each visit starts with an empty board, built locally
+- State: committed, not pushed or published. 48 unit and 48 browser tests pass.
+- The owner's choice: a new visit starts a new puzzle at the default size and level, or asks when no default is set. A refresh keeps the game. The game moved from `localStorage` to the tab's `sessionStorage` (`src/game.ts`); a game saved by an older version is deleted on the first load. Settings and solved games are still kept.
+- Known limit: Chrome brings the tab's game back if it restores the tab itself (reopen closed tab, "Continue where you left off"). Not tested: when a physical iPhone drops the game.
+- This replaces the earlier rule that an unfinished game always reopens.
+- Waiting on the owner: OK to push, which publishes this and the section below.
+
 ## 23 Dec 2026, Claude Code: a click removes a placed digit, built locally
 - State: committed, not pushed or published. 48 unit and 42 browser tests pass.
 - Clicking the selected cell removes its digit and brings back the notes that were there (`src/components/Board.tsx`). A click from another cell only selects. A solved board doesn't react.

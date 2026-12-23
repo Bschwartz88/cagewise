@@ -51,7 +51,7 @@ test('plays a whole puzzle from useful steps alone, then a wrong digit is caught
     // Otherwise carry the advice into the notes the way a player would, from the coach's own cells.
     const cells = await page.locator('.shape-cell').evaluateAll((els) => els.map((e) => ({ name: e.querySelector('.shape-name')!.textContent!, n: e.querySelectorAll('li').length })));
     expect(cells.length).toBeGreaterThan(0);
-    const changed = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('cagewise.game.v1')!); return g.selected as number; });
+    const changed = await page.evaluate(() => { const g = JSON.parse(sessionStorage.getItem('cagewise.game.v1')!); return g.selected as number; });
     // Place the solution digit there: the steps' own correctness is covered by the unit tests.
     await page.keyboard.press(String(p.solution[changed]));
   }
@@ -161,7 +161,7 @@ test('solving celebrates once, saves the game and exports it', async ({ page }) 
 test('makes a new hard 9x9 and works offline after the first visit', async ({ page, context }) => {
   test.setTimeout(60000);
   await page.goto('./'); // a first visit asks what to play
-  await expect(page.getByRole('heading', { name: 'Choose your first puzzle' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Choose a puzzle' })).toBeVisible();
   await page.getByText('9×9', { exact: true }).click();
   await page.getByText('Hard', { exact: true }).click();
   await expect(page.getByLabel('Make 9×9 Hard my default')).toBeChecked();
@@ -181,7 +181,7 @@ test('makes a new hard 9x9 and works offline after the first visit', async ({ pa
 
 test('leaving the first choice still starts a puzzle', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('heading', { name: 'Choose your first puzzle' }).waitFor();
+  await page.getByRole('heading', { name: 'Choose a puzzle' }).waitFor();
   await page.keyboard.press('Escape');
   await expect(page.locator('.scope')).toHaveText('7×7 Easy');
 });

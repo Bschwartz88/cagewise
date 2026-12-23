@@ -8,7 +8,7 @@ export const puzzle = (n: GridSize = 9, level: Level = 'medium', seed = 5): Puzz
 /** Opens the app with a known puzzle already saved. */
 export async function open(page: Page, p: Puzzle, change: Partial<Game> = {}, theme = 'light') {
   await page.addInitScript(([g, t]) => {
-    if (!localStorage.getItem('cagewise.game.v1')) localStorage.setItem('cagewise.game.v1', g);
+    if (!sessionStorage.getItem('cagewise.game.v1')) sessionStorage.setItem('cagewise.game.v1', g);
     localStorage.setItem('cagewise.theme', t);
   }, [JSON.stringify({ ...newGame(p), ...change }), theme]);
   await page.goto('./');

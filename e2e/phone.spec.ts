@@ -53,7 +53,7 @@ test('the page itself never scrolls', async ({ page }) => {
   expect(await page.evaluate(() => { scrollTo(0, 300); return [scrollY, document.documentElement.scrollHeight <= innerHeight]; })).toEqual([0, true]);
 });
 
-test('the game survives closing the page', async ({ page }) => {
+test('the game survives a refresh', async ({ page }) => {
   await open(page, p);
   await cell(page, 4).tap();
   await page.getByRole('button', { name: 'Place 6' }).tap();
