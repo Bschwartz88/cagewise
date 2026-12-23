@@ -2,15 +2,15 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
-## 23 Dec 2026, Claude Code: more tests in the coach, not published
-- State: committed on `main`, not pushed. 77 unit and 56 browser tests pass.
+## 23 Dec 2026, Claude Code: more tests in the coach, published
+- State: published. 77 unit and 56 browser tests pass.
 - Why: the owner asked for the same reasoning on all sizes, and for bent cages: a 12+ with a 6 below leaves 6 for the two cells on top, which feeds the row's 28.
 - Now: `src/coach/tests.ts` has three tests (cage remainder, line budget, neighbouring cage). The coach shows "Row and column totals" for the selected cell. Tapping a crossed-out combination says why it is out. The useful step can narrow a cage when nothing can be placed.
 - Checked: no true digit ruled out in 9,774 cages (7x7, 8x8, 9x9). Guess warnings fell from 97 to 84 of 1,315 cages on 7x7. Cages settled on an empty board: 62 before, 65 after, so it doesn't play the game for the owner.
 - Known: a reason that rests on several other cages can still run past 1,000 characters. The solver and the levels don't use the neighbour test.
 
-## 23 Dec 2026, Claude Code: proofs told case by case, not published
-- State: committed on `main`, not pushed. 71 unit and 55 browser tests pass; the owner's board is a test in both.
+## 23 Dec 2026, Claude Code: proofs told case by case, published
+- State: published. 71 unit and 55 browser tests pass; the owner's board is a test in both.
 - Why: the coach was right that a 3− cage had to be {3, 6}, but only said "Column 5 adds up to 28". The owner showed the reasoning they want: try each set the cage can take and say which one fails.
 - Now: every settled digit comes with its proof in the cage card and the useful step, using only the facts it needs. "Why can't" groups digits that share a reason. Row and column rules match the actual digits left, not just their sum. Products cover one line only.
 - Known: a claim that rests on another cage's claim can still read long. Totals over two or three rows list each cage's share, which is right but heavy.
