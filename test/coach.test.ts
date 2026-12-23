@@ -42,7 +42,7 @@ describe('hard math', () => {
     expect(a.verdict).toBe('broken'); // both combinations need a 1 or a 2
     const h = analyzeCage(gridOf(7, ['+', 7, [1, 1], [1, 2]], ['+', 3, [1, 5], [1, 6]]), boardOf(7), 0);
     expect(h.hardCombos).toEqual([[3, 4]]);
-    expect(says(h)).toContain('The 3+ cage at R1C5 must use 1 and 2 in Row 1');
+    expect(says(h)).toContain("The 3+ cage at R1C5 must use 1 and 2 in Row 1, so 1 and 2 can't go in R1C1 and R1C2.");
   });
   it('counts only the open cells once part of the cage is filled', () => {
     const g = gridOf(9, ['+', 15, [1, 1], [1, 2], [1, 3]]);
@@ -50,6 +50,7 @@ describe('hard math', () => {
     expect(a.hardCombos).toEqual([[1, 5, 9], [2, 4, 9]]);
     expect(a.verdict).toBe('guess');
     expect(odds(a, 9).hard).toBe(0);
+    expect(says(a)).toContain('9 is placed in this cage, which leaves 2 of 8 combinations.');
   });
   it('reports a finished cage and an impossible one', () => {
     const g = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
@@ -71,8 +72,17 @@ describe('pencil marks', () => {
   it('marks a forced move from notes as conditional', () => {
     const a = analyzeCage(g, boardOf(9, [], [[3, 1, [2, 3]], [3, 2, [5]]]), 0);
     expect(a.verdict).toBe('forced-notes');
-    expect(a.headline).toMatch(/if your notes are right/i);
+    expect(a.detail).toMatch(/rests on your pencil marks/);
     expect(a.moves).toEqual([{ cell: 18, digit: 3 }, { cell: 19, digit: 5 }]);
+  });
+  it('adds what the notes settle to a hard move', () => {
+    const l = gridOf(9, ['×', 126, [1, 2], [2, 1], [2, 2], [2, 3]], ['+', 3, [2, 7], [2, 8]]);
+    const a = analyzeCage(l, boardOf(9, [[2, 2, 6], [5, 2, 1], [5, 3, 1]], [[2, 3, [3]]]), 0); // 1367, row 2 can't hold 1
+    expect(a.verdict).toBe('broken'); // 1 has nowhere to go: the coach must say so, not guess
+    const b = analyzeCage(gridOf(9, ['×', 126, [1, 2], [2, 1], [2, 2], [2, 3]]), boardOf(9, [[2, 2, 6], [5, 2, 1], [5, 3, 1]], [[2, 3, [3]]]), 0);
+    expect(b.verdict).toBe('forced');
+    expect(b.headline).toBe('Place 1 in R2C1');
+    expect(b.detail).toBe('Hard math: no other digit fits there. If your notes are right, also 7 in R1C2 and 3 in R2C3.');
   });
   it('says when notes leave nothing', () => {
     const a = analyzeCage(g, boardOf(9, [], [[3, 1, [9]]]), 0);
@@ -84,6 +94,7 @@ describe('pencil marks', () => {
     expect(odds(a, 2).leaning).toBeCloseTo(0.2);
     expect(odds(a, 1).leaning).toBeCloseTo(0.4);
     expect(says(a)).toContain('50%');
+    expect(says(a)).toContain('2 falls from 33.3% to 20%');
     expect(a.verdict).toBe('guess');
   });
   it('with no notes anywhere, leaning odds equal hard odds', () => {

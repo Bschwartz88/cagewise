@@ -1,10 +1,10 @@
-import { count, fullMask, only } from '../engine/bits';
+import { count, digits, fullMask, only } from '../engine/bits';
 import { cageLabel } from '../engine/lines';
 import { solveLogic, startMasks } from '../engine/logic';
 import type { Board, Cage, Cell, Grid } from '../engine/types';
 
 export type Next =
-  | { kind: 'step'; text: string; because: Cell[]; cage?: Cage; removed: { cell: Cell; mask: number }[]; place?: { cell: Cell; digit: number } }
+  | { kind: 'step'; text: string; /** Notes on the board this step rules out. */ crossOff: { cell: Cell; digits: number[] }[]; because: Cell[]; cage?: Cage; removed: { cell: Cell; mask: number }[]; place?: { cell: Cell; digit: number } }
   | { kind: 'done' }
   | { kind: 'broken' };
 
@@ -32,7 +32,10 @@ export function nextStep(grid: Grid, board: Board): Next {
       if (!noted) return s.technique !== 'placed';
       return (noted & r.mask & fullMask(n)) !== 0;
     });
-    if (place || fresh) return { kind: 'step', text: s.text, because: s.because, cage: s.cage, removed: s.removed, place };
+    const crossOff = s.removed
+      .map((r) => ({ cell: r.cell, digits: digits(board.notes[r.cell] & r.mask) }))
+      .filter((x) => x.digits.length);
+    if (place || fresh) return { kind: 'step', text: s.text, crossOff, because: s.because, cage: s.cage, removed: s.removed, place };
   }
   return { kind: 'broken' };
 }

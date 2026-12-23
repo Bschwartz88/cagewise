@@ -1,20 +1,20 @@
-# Project card: <Name>
+# Project card: Cagewise
 
-- Name: <same as the dashboard row>
-- Status: active
-- Purpose: <one sentence: what it does for the owner>
-- Built with: <Claude Code | Google Antigravity | ... | by hand>, <date started>
-- Last updated: <date>, <who>, created
-- Runtime: <python-venv | node | powershell | browser | apps-script | documents | bundled>
-- Environment: <.venv from C:\Python314 | node_modules | none>
-- Start: <_Launchers\Name.bat | none>
-- Port: none
-- Shared tools used: <Python 3.14 | none>
+- Name: Cagewise
+- Status: testing
+- Purpose: Number-cage puzzles from 7x7 to 9x9 for Chrome and iPhone, with a coach that shows the odds and warns when a move is a guess.
+- Built with: Claude Code, 22 Dec 2026
+- Last updated: 22 Dec 2026, Claude Code, first version built, tested and published
+- Runtime: node
+- Environment: node_modules (plus a private WebKit for tests in .browsers)
+- Start: _Launchers\Cagewise.bat (opens the published site in Chrome); on the iPhone, https://bschwartz88.github.io/cagewise/
+- Port: 8745 (local copy, only while started); 8746 (browser tests, only while they run)
+- Shared tools used: Node 22 (build and tests); Chrome (launcher; browser tests run it in the background with a blank profile); Git and GitHub CLI
 - Writes outside its folder: none
-- Internet: none
-- Tests: <.venv\Scripts\python.exe -m pytest | none>
-- Git: <private GitHub repo | local only | none>
-- Docs: HANDOFF.md
-- Check row: <exact row name in check_shared_tools.ps1 | none>
-- Dashboard name: <exact name in DASHBOARD.html ITEMS>
-- Registered: <date> (built to this standard)
+- Internet: hosted on GitHub Pages; the game itself makes no calls once loaded
+- Tests: npm test
+- Git: public GitHub repo (nothing personal may go in it)
+- Docs: HANDOFF.md, AGENTS.md, docs/DESIGN.md, BRIEF.md, README.md
+- Check row: Cagewise (scripts)
+- Dashboard name: Cagewise
+- Registered: 22 Dec 2026 (built to this standard)
