@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeCage, percent } from '../src/coach/analyze';
 import { whyNot } from '../src/coach/cannot';
 import { nextStep } from '../src/coach/next';
+import { elimination, hardFacts, lineBudget, story, whyNoCombo } from '../src/coach/facts';
 import { explain } from '../src/coach/why';
 import { solveLogic, startMasks, type Technique } from '../src/engine/logic';
 import { totals, totalText } from '../src/engine/totals';
@@ -12,6 +13,8 @@ import { generatePuzzle } from '../src/generator/generate';
 import { readPrefs } from '../src/prefs';
 import { summarize, toCsv } from '../src/record';
 import { at, boardOf, gridOf } from './helpers';
+
+const p9 = generatePuzzle(9, 'medium', 2);
 
 type A = ReturnType<typeof analyzeCage>;
 const odds = (a: A, d: number) => a.odds.find((o) => o.digit === d)!;
@@ -48,7 +51,7 @@ describe('hard math reaches further, by proof only', () => {
   it('subtracts a row from its fixed sum', () => {
     const a = analyzeCage(gridOf(7, ...row), boardOf(7), 2);
     expect(a.moves).toContainEqual({ cell: 6, digit: 3 });
-    expect(whyNot(7, a, 6, 5)).toBe('Every row holds 1 to 7, which adds up to 28.\nIn Row 1, the 12+ cage at R1C1 takes 12 and the 13+ cage at R1C4 takes 13, 25 in all, so R1C7 must be 3.');
+    expect(whyNot(7, a, 6, 5)).toBe('Row 1 adds up to 28. In it, the 12+ cage at R1C1 takes 12 and the 13+ cage at R1C4 takes 13. That leaves 3 for R1C7.');
     const s = solveLogic(gridOf(7, ...row), startMasks(7, Array(49).fill(0)), 4, true);
     expect(s.masks[6]).toBe(1 << 3);
   });
@@ -73,6 +76,49 @@ describe('hard math reaches further, by proof only', () => {
     expect(a.detail).toBe(`Column 5 already has 1 and 4, so the 3− cage at R6C5 can only be {2, 5} or {3, 6}.\n${proof}\n6 can't go in R7C5: Row 7 already has a 6, at R7C7.`);
     expect(nextStep(g, b)).toMatchObject({ place: { cell: at(7, 6, 5), digit: 6 }, text: a.detail });
   });
+  // The owner's example: a bent 12+ with a 6 below leaves 6 for the two cells on top.
+  it('takes a placed digit off a bent cage and carries the rest into the row, at every size', () => {
+    const cases = [[7, 28], [8, 36], [9, 45]] as const;
+    for (const [n, sum] of cases) {
+      const g = gridOf(n, ['+', 12, [1, 1], [1, 2], [2, 1]]);
+      const b = boardOf(n, [[2, 1, 6], [1, n, 3]]);
+      const a = analyzeCage(g, b, 0);
+      expect(a.hard).toContain('The 12+ cage at R1C1 has 6 in R2C1, so R1C1 and R1C2 must add up to 6.');
+      expect(lineBudget(g, b.values, 0)).toMatch(new RegExp(`^Row 1 adds up to ${sum}\\. In it, the placed digits take 3 and the 12\\+ cage at R1C1 has 6 left for R1C1 and R1C2\\. That leaves ${sum - 9} for `));
+      // Hand count: 1 and 5 go with 2 and 4, so the other cells hold one pair or the other, plus 6 and up.
+      const tail = Array.from({ length: n - 6 }, (_, i) => i + 6 + 1).join(', ');
+      expect(lineBudget(g, b.values, 0)).toContain(`{1, 5, 6, ${tail}} or {2, 4, 6, ${tail}}.`);
+    }
+  });
+  it('tells what every open cage has left, at every size', () => {
+    const values = p9.solution.map((d, c) => (c % 3 ? 0 : d));
+    p9.cages.forEach((c, i) => {
+      if (c.cells.every((x) => values[x])) return;
+      expect(story(9, hardFacts(p9, values, i))).toMatch(/\.$/);
+    });
+    const step = elimination(p9, values, () => true)!;
+    for (const r of step.removed) expect(r.mask & (1 << p9.solution[r.cell])).toBe(0);
+  });
+  it('tries a neighbouring cage and says what it would leave it', () => {
+    // The 4− next door is {1, 5}, {2, 6} or {3, 7}. Three of the four ways to make 10 take one digit from each.
+    const g = gridOf(7, ['-', 4, [1, 1], [1, 2]], ['+', 10, [1, 3], [1, 4], [1, 5]]);
+    const a = analyzeCage(g, boardOf(7), 1);
+    expect(a.allCombos).toHaveLength(4);
+    expect(a.hardCombos).toEqual([[1, 4, 5]]);
+    expect(whyNoCombo(7, a.facts, [1, 2, 7])).toBe('The 4− cage at R1C1 can take only {1, 5}, {2, 6} or {3, 7} in Row 1.\nIf the 10+ cage at R1C3 used {2, 3, 5}, {1, 3, 6} or {1, 2, 7} there, none would be possible. So it can\'t.');
+  });
+  it.each([7, 8, 9] as const)('gives a true reason for every crossed-out combination on size %i', (n) => {
+    {
+      const p = generatePuzzle(n, 'medium', 4);
+      const b = { values: p.solution.map((d, c) => (c % 4 ? 0 : d)), notes: Array(n * n).fill(0) };
+      p.cages.forEach((c) => {
+        const a = analyzeCage(p, b, c.id);
+        expect(a.facts.fits.some((f) => f.every((d, k) => d === p.solution[c.cells[k]]))).toBe(true);
+        const left = new Set(a.hardCombos.map(String));
+        for (const s of a.allCombos) expect(whyNoCombo(n, a.facts, s) === null).toBe(left.has(String(s)));
+      });
+    }
+  }, 30_000);
   it('never uses a total on a row it does not know completely', () => {
     const a = analyzeCage(gridOf(7, row[0], row[2]), boardOf(7), 1);
     expect(a.facts.rules).toEqual([]);

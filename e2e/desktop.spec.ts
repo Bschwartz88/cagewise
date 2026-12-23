@@ -287,3 +287,19 @@ test('a proof is told step by step, once', async ({ page }) => {
   await expect(page.getByText('2 and 5. The proof above rules this out.')).toBeVisible();
   await page.screenshot({ path: '.taste-skill/shots/desktop-proof.png' });
 });
+
+test('a bent cage gives the row what it has left, and a crossed-out combination says why', async ({ page }) => {
+  const groups: [Op, number, number[]][] = [['+', 12, [0, 1, 7]]];
+  for (let i = 0; i < 49; i++) if (!groups[0][2].includes(i)) groups.push(i === 6 ? ['=', 3, [i]] : ['+', 28, [i]]);
+  const values = Array(49).fill(0);
+  values[7] = 6;
+  values[6] = 3;
+  await open(page, { ...p, cages: groups.map(([op, target, cells], id) => ({ id, op, target, cells })) }, { values, selected: 0 }, 'dark');
+  await expect(page.getByText('The 12+ cage at R1C1 has 6 in R2C1, so R1C1 and R1C2 must add up to 6.').first()).toBeVisible();
+  await expect(page.getByText(/Row 1 adds up to 28\. In it, the placed digits take 3 and the 12\+ cage at R1C1 has 6 left for R1C1 and R1C2\. That leaves 19 for/).first()).toBeVisible();
+  const out = page.getByRole('button', { name: '2 3 7, ruled out. Show why' });
+  await out.click();
+  await expect(page.getByText("{2, 3, 7} doesn't go with 6 in R2C1.")).toBeVisible();
+  await out.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: '.taste-skill/shots/desktop-tests.png' });
+});

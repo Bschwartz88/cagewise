@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { analyzeCage } from './coach/analyze';
 import { whyNot } from './coach/cannot';
 import { nextStep } from './coach/next';
-import { cellName } from './engine/lines';
+import { lineBudget } from './coach/facts';
+import { cellName, linesOf } from './engine/lines';
 import { joinWords } from './engine/logic';
 import type { GridSize, Level, Puzzle } from './engine/types';
 import { chime } from './chime';
@@ -176,7 +177,7 @@ export default function App() {
     const { n } = game.puzzle;
     const off = s.crossOff.map((x) => `${joinWords(x.digits)} in ${cellName(n, x.cell)}`);
     const todo = s.place ? `${s.text.includes('\n') ? '\nSo' : ' →'} place ${s.place.digit} in ${cellName(n, s.place.cell)}.`
-      : off.length ? ` Cross off ${joinWords(off)}.` : ' That is worth adding to your notes.';
+      : off.length ? `${s.text.includes('\n') ? '\n' : ' '}Cross off ${joinWords(off)}.` : `${s.text.includes('\n') ? '\n' : ' '}That is worth adding to your notes.`;
     dispatch({ type: 'select', cell: s.place?.cell ?? (s.cage ?? { cells: s.because }).cells[0] });
     // A cage step only says what is left, so a crossed-off note gets its reason too. Other steps carry their own.
     const x = s.technique === 'cage' && !s.place ? s.crossOff[0] : undefined;
@@ -201,7 +202,8 @@ export default function App() {
     : bad.cages.size ? 'A full cage misses its target.'
     : game.extra.length ? `${game.extra.length + 1} cells selected. Digits go in as notes.`
     : `${filled} of ${puzzle.n ** 2} placed`);
-  const coach = <Coach key={analysis.cage.id} n={puzzle.n} a={analysis} cell={game.selected} notes={game.notes} glossary={prefs.glossary} onGlossary={(glossary) => setPrefs({ glossary })} step={live?.text ?? null} onStep={showStep} onStepDone={() => setStep(null)} />;
+  const budgets = linesOf(puzzle.n, game.selected).flatMap((l) => lineBudget(puzzle, game.values, l) ?? []);
+  const coach = <Coach key={analysis.cage.id} n={puzzle.n} a={analysis} cell={game.selected} notes={game.notes} budgets={budgets} glossary={prefs.glossary} onGlossary={(glossary) => setPrefs({ glossary })} step={live?.text ?? null} onStep={showStep} onStepDone={() => setStep(null)} />;
   const marks = Array.from({ length: puzzle.n }, (_, i) => i);
   const at = [Math.floor(game.selected / puzzle.n), game.selected % puzzle.n];
 

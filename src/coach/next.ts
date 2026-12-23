@@ -2,7 +2,7 @@ import { bit, count, digits, fullMask, only } from '../engine/bits';
 import { cageLabel } from '../engine/lines';
 import { ALL, solveLogic, startMasks, type Step, type Technique } from '../engine/logic';
 import { liveNotes } from './analyze';
-import { placement } from './facts';
+import { elimination, placement } from './facts';
 import type { Board, Cage, Cell, Grid } from '../engine/types';
 
 export type Next =
@@ -32,6 +32,10 @@ export function nextStep(grid: Grid, board: Board): Next {
     const removed = [{ cell: now.cell, mask: fullMask(n) & ~bit(now.digit) }];
     return { kind: 'step', technique: now.technique, text: now.text, crossOff: crossOff(removed), because: now.because, cage: now.cage, removed, place: { cell: now.cell, digit: now.digit } };
   }
+
+  // Nothing to place yet: show the test that narrows a cage the most.
+  const cut = elimination(grid, board.values, (removed) => removed.some((r) => !notes[r.cell] || (notes[r.cell] & r.mask) !== 0));
+  if (cut) return { kind: 'step', technique: cut.technique, text: cut.text, crossOff: crossOff(cut.removed), because: cut.cage.cells, cage: cut.cage, removed: cut.removed };
 
   const masks = startMasks(n, board.values);
   // The first look at each cage rests on the board alone, so those steps can be told in any order.

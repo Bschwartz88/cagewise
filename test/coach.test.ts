@@ -53,7 +53,7 @@ describe('hard math', () => {
     expect(a.hardCombos).toEqual([[1, 5, 9], [2, 4, 9]]);
     expect(a.verdict).toBe('guess');
     expect(odds(a, 9).hard).toBe(0);
-    expect(says(a)).toContain('2 of 8 combinations survive hard math.\nAlready in this cage: 9.');
+    expect(says(a)).toContain('2 of 8 combinations survive hard math.\nThe 15+ cage at R1C1 has 9 in R1C1, so R1C2 and R1C3 must add up to 6.');
   });
   it('reports a finished cage and an impossible one', () => {
     const g = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
@@ -85,7 +85,7 @@ describe('pencil marks', () => {
     const b = analyzeCage(gridOf(9, ['×', 126, [1, 2], [2, 1], [2, 2], [2, 3]]), boardOf(9, [[2, 2, 6], [5, 2, 1], [5, 3, 1]], [[2, 3, [3]]]), 0);
     expect(b.verdict).toBe('forced');
     expect(b.headline).toBe('126× cage (4 cells): place 1 in R2C1');
-    expect(b.detail).toBe("The 126× cage at R1C2 can only be {1, 3, 6, 7}.\n1 can't go in R1C2: Column 2 already has a 1, at R5C2.\n1 can't go in R2C3: Column 3 already has a 1, at R5C3.\nIf your notes are right, also 7 in R1C2 and 3 in R2C3.");
+    expect(b.detail).toBe("The 126× cage at R1C2 has 6 in R2C2, so R1C2, R2C1 and R2C3 must multiply to 21.\nThey can only be {1, 3, 7}.\n1 can't go in R1C2: Column 2 already has a 1, at R5C2.\n1 can't go in R2C3: Column 3 already has a 1, at R5C3.\nIf your notes are right, also 7 in R1C2 and 3 in R2C3.");
   });
   it('says when notes leave nothing', () => {
     const a = analyzeCage(g, boardOf(9, [], [[3, 1, [9]]]), 0);

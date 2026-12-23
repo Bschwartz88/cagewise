@@ -3,6 +3,7 @@ import { aligned, cageLabel, cellName, lineCells, lineName, linesOf, peers } fro
 import { joinWords, nakedSubsets } from '../engine/logic';
 import { arrangements, distinctCombos } from '../engine/tuples';
 import type { Board, Cage, Cell, Grid } from '../engine/types';
+import { remainder } from './tests';
 import { claimLine, type Facts, hardFacts, hardMasks, isBent, story, unionAt, waysLeft } from './facts';
 
 export type Verdict =
@@ -104,7 +105,7 @@ function hardLines(n: number, f: Facts, allCombos: number[][], hardCombos: numbe
   if (cells.length > 2 && isBent(n, cells) && allCombos.some((s) => new Set(s).size < s.length)) out.push('The cage bends, so a digit may repeat in cells that share no row or column.');
 
   const inside = cells.filter((c) => values[c]).map((c) => values[c]);
-  if (inside.length && open.length) out.push(`Already in this cage: ${joinWords(inside)}.`);
+  if (inside.length && open.length) out.push(remainder(n, cage, values)?.text ?? `Already in this cage: ${joinWords(inside)}.`);
   const base = arrangements(n, cage);
   const blocked: string[] = [];
   for (let d = 1; d <= n; d++) {

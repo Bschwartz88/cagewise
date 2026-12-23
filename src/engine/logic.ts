@@ -8,7 +8,7 @@ import type { Cage, Cell, Grid } from './types';
  * Solves by proof only: every step removes digits that cannot be right. There is no guessing and no
  * search, so when it finishes a grid, that grid has exactly one solution.
  */
-export type Technique = 'placed' | 'cage' | 'hidden-single' | 'claim' | 'pair' | 'triple' | 'hidden-pair' | 'line-claim' | 'quad' | 'hidden-triple' | 'x-wing' | 'total';
+export type Technique = 'placed' | 'cage' | 'hidden-single' | 'claim' | 'pair' | 'triple' | 'hidden-pair' | 'line-claim' | 'quad' | 'hidden-triple' | 'x-wing' | 'total' | 'neighbor';
 export type Tier = 1 | 2 | 3 | 4;
 /** Every technique there is. */
 export const ALL: Tier = 4;

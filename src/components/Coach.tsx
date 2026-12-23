@@ -8,6 +8,7 @@ import type { Cell } from '../engine/types';
 import { percent, type Analysis } from '../coach/analyze';
 import { cellAnswer } from '../coach/cell';
 import { whyNot, wrongNotes } from '../coach/cannot';
+import { whyNoCombo } from '../coach/facts';
 import { explain, unevenly, weightText } from '../coach/why';
 import { Icon } from './Icons';
 
@@ -123,9 +124,9 @@ function WhyNot({ n, a, cell, notes }: { n: number; a: Analysis; cell: Cell; not
 
 const COMBO_CAP = 24;
 
-interface CoachProps { n: number; a: Analysis; cell: Cell; notes: readonly number[]; /** Whether the words cell and cage are explained. */ glossary: boolean; onGlossary: (on: boolean) => void; step: string | null; onStep: () => void; onStepDone: () => void }
+interface CoachProps { n: number; a: Analysis; cell: Cell; notes: readonly number[]; /** Whether the words cell and cage are explained. */ glossary: boolean; onGlossary: (on: boolean) => void; /** What the cell's row and column have left. */ budgets: string[]; step: string | null; onStep: () => void; onStepDone: () => void }
 
-export function Coach({ n, a, cell, notes, glossary, onGlossary, step, onStep, onStepDone }: CoachProps) {
+export function Coach({ n, a, cell, notes, glossary, onGlossary, budgets, step, onStep, onStepDone }: CoachProps) {
   const [pin, setPin] = useState<Asking | null>(null);
   const [hover, setHover] = useState<Asking | null>(null);
   const same = (x: Ask | undefined, y: Ask) => x?.digit === y.digit && x.cell === y.cell;
@@ -144,12 +145,15 @@ export function Coach({ n, a, cell, notes, glossary, onGlossary, step, onStep, o
   const focus = pin && pin.ask.cell === undefined ? pin.ask.digit : 0;
   const mine = cellAnswer(n, a, cell);
   const [all, setAll] = useState(false);
+  const [out, setOut] = useState('');
   const [word, tone] = status[a.verdict];
   const alive = new Set(a.notesCombos.map(comboKey));
   const hard = new Set(a.hardCombos.map(comboKey));
   const rank = (s: number[]) => (alive.has(comboKey(s)) ? 0 : hard.has(comboKey(s)) ? 1 : 2);
   const combos = [...a.allCombos].sort((x, y) => rank(x) - rank(y));
   const shown = all ? combos : combos.slice(0, COMBO_CAP);
+  const outSet = combos.find((s) => comboKey(s) === out);
+  const whyOut = outSet && whyNoCombo(n, a.facts, outSet);
   const k = a.cage.cells.length;
   const openCells = a.cells.filter((c) => !c.placed).length;
   const cage = `${cageLabel(a.cage)} cage`;
@@ -229,20 +233,25 @@ export function Coach({ n, a, cell, notes, glossary, onGlossary, step, onStep, o
       {k > 1 && (
         <section>
           <div className="row-head"><h3>Combinations</h3><p className="key num">{a.notesCombos.length} of {a.allCombos.length} left</p></div>
+          {a.hardCombos.length > 0 && a.hardCombos.length < a.allCombos.length && <p className="hint-line">Tap a crossed-out one to see why.</p>}
           <ul className="combos">
             {shown.map((s) => {
               const state = rank(s);
               return (
                 <li key={comboKey(s)} className={`${['live', 'by-notes', 'out'][state]} ${focus && s.includes(focus) ? 'on' : ''}`}>
-                  {s.join(' ')}<span className="sr-only">{['', ', ruled out by your notes', ', ruled out'][state]}</span>
+                  {state === 2 && a.hardCombos.length > 0
+                    ? <button type="button" aria-expanded={out === comboKey(s)} aria-label={`${s.join(' ')}, ruled out. Show why`} onClick={() => setOut(out === comboKey(s) ? '' : comboKey(s))}>{s.join(' ')}</button>
+                    : <>{s.join(' ')}<span className="sr-only">{['', ', ruled out by your notes', ', ruled out'][state]}</span></>}
                 </li>
               );
             })}
           </ul>
+          {whyOut && <p className="combo-why" role="status"><b>Why not {outSet.join(' ')}?</b> {whyOut}</p>}
           {combos.length > COMBO_CAP && <button type="button" className="link" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${combos.length}`}</button>}
         </section>
       )}
 
+      <Lines title="Row and column totals" items={budgets} />
       {k > 1 && <Lines title="Hard math" items={a.hard} />}
       <Lines title="From your notes" items={a.fromNotes} />
       <Lines title="Pencil-mark odds" items={a.leans} />

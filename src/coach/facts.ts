@@ -4,6 +4,7 @@ import { cagePlace, capital, claimedDigits, joinWords, type Technique } from '..
 import { totals, totalText } from '../engine/totals';
 import { arrangements, distinctCombos } from '../engine/tuples';
 import type { Cage, Cell, Grid } from '../engine/types';
+import { budget, budgetRule, neighborRule, remainder } from './tests';
 
 /** A digit an open cell can't hold because of something outside its cage. */
 export interface Bar { cell: Cell; digit: number; reason: () => string }
@@ -173,14 +174,58 @@ export function hardFacts(grid: Grid, values: readonly number[], index: number):
   }
   if (facts.fits.length && lines.length) {
     const options = lv.near.map((f, i) => (i === index ? facts.fits : f.fits));
+    // One pass each, easiest to follow first: line budgets, totals told case by case, then neighbours.
+    for (const line of lines) {
+      const r = budgetRule(n, cages, options, values, line, index);
+      if (r) add({ cells: r.cells, technique: 'total', keep: r.keep, reason: () => r.text });
+      options[index] = facts.fits;
+    }
     for (const t of totals(n, cages, options, lv.masks, index)) {
       add({ cells: t.cells, technique: 'total', keep: t.parts.find((p) => p.cage === index)!.keep, reason: () => totalText(n, t, cages) });
       options[index] = facts.fits;
       if (!facts.fits.length) break;
     }
+    for (const line of lines) for (let j = 0; j < cages.length && facts.fits.length; j++) {
+      if (j === index) continue;
+      const r = neighborRule(n, cages, options, values, line, index, j);
+      if (r) add({ cells: r.cells, technique: 'neighbor', keep: r.keep, reason: () => r.text });
+      options[index] = facts.fits;
+    }
   }
   lv.full[index] = facts;
   return facts;
+}
+
+/** What a row or column has left once every known share is taken off. */
+export const lineBudget = (grid: Grid, values: readonly number[], line: number): string | null =>
+  budget(grid.n, grid.cages, level(grid, values).near.map((f) => f.fits), values, line)?.text ?? null;
+
+/** Why hard math rules out a whole combination, or null when it doesn't. */
+export function whyNoCombo(n: number, f: Facts, combo: readonly number[]): string | null {
+  const { cage, values, fits } = f;
+  const key = (x: readonly number[]) => [...x].sort((p, q) => p - q).join();
+  const same = (x: readonly number[]) => key(x) === key(combo);
+  if (!fits.length || fits.some(same)) return null;
+  const all = arrangements(n, cage).filter(same);
+  const ways = all.filter((x) => x.every((d, k) => !values[cage.cells[k]] || values[cage.cells[k]] === d));
+  if (!ways.length) return `${braces(combo)} doesn't go with ${joinWords(cage.cells.filter((c) => values[c]).map((c) => `${values[c]} in ${cellName(n, c)}`))}.`;
+  const open = cage.cells.filter((c) => !values[c]);
+  const bar = (c: Cell, d: number) => f.bars.find((b) => b.cell === c && b.digit === d);
+  // A digit the combination needs that no cell can take says it all.
+  for (const d of new Set(combo)) {
+    const at = open.filter((c) => ways.some((x) => x[cage.cells.indexOf(c)] === d));
+    if (!at.length || !ways.every((x) => open.some((c) => x[cage.cells.indexOf(c)] === d)) || !at.every((c) => bar(c, d))) continue;
+    return `${braces(combo)} needs ${a(d)}. ${[...new Set(at.map((c) => bar(c, d)!.reason()))].join(' ')}`;
+  }
+  const rule = f.rules.find((r) => !ways.some(r.keep));
+  if (rule) return rule.reason();
+  // Otherwise each order fails for a reason of its own.
+  const why = ways.map((x) => {
+    const k = x.findIndex((d, i) => !values[cage.cells[i]] && bar(cage.cells[i], d));
+    return k >= 0 ? `${x[k]} can't go in ${cellName(n, cage.cells[k])}: ${bar(cage.cells[k], x[k])!.reason()}` : f.rules.find((r) => !r.keep(x))?.reason() ?? '';
+  });
+  const told = [...new Set(why.filter(Boolean))].sort((x, y) => x.length - y.length);
+  return `No order of ${braces(combo)} works.${told.length > 2 ? ' For example:' : ''}\n${told.slice(0, 2).join('\n')}`;
 }
 
 export interface Ruling { text: string; /** The gist, for use inside another cage's reason. */ short?: string; /** The one digit elsewhere in the cage this digit depends on. */ needs?: { cell: Cell; digit: number } }
@@ -238,27 +283,33 @@ export function claimLine(n: number, f: Facts, c: Claimed): string {
  * The proof behind settled cells, told in order: what the placed digits leave, then only those facts about
  * other cages and lines that the result can't do without, then why the digits go this way round.
  */
-export function story(n: number, f: Facts, moves: { cell: Cell; digit: number }[]): string {
+export function story(n: number, f: Facts, moves: { cell: Cell; digit: number }[] = []): string {
   const { cage, values } = f;
   const { cells } = cage;
   const start = placedFacts(n, values, cage);
   const place = moves.map((m) => ({ ...m, k: cells.indexOf(m.cell) }));
   const filled = cells.filter((c) => values[c]);
   if (cells.length - filled.length === 1 && start.fits.length === 1)
-    return `With ${joinWords(filled.map((c) => values[c]))} already in ${cagePlace(n, cage)}, only ${moves[0].digit} makes ${cageLabel(cage)}.`;
+    return remainder(n, cage, values)?.text ?? `With ${joinWords(filled.map((c) => values[c]))} already in ${cagePlace(n, cage)}, only ${start.fits[0][cells.findIndex((c) => !values[c])]} makes ${cageLabel(cage)}.`;
   type Item = { keep: (a: readonly number[]) => boolean; text: () => string; /** Says outright that this cell can't take the digit. */ bars?: (c: Cell, d: number) => boolean };
   let items: Item[] = [
     ...f.claims.map((c): Item => ({ keep: (a) => c.at.every((x) => !has(c.cut, a[cells.indexOf(x)])), text: () => claimLine(n, f, c), bars: (x, d) => c.at.includes(x) && has(c.cut, d) })),
     ...f.rules.map((r): Item => ({ keep: r.keep, text: r.reason }))];
   const fitsOf = (xs: Item[]) => start.fits.filter((a) => xs.every((x) => x.keep(a)));
+  // Without a digit to place, the proof is about everything the cells have left.
+  const proves = (list: number[][]) => (place.length ? list.every((a) => place.every((m) => a[m.k] === m.digit)) : cells.every((_, k) => unionAt(list, k) === unionAt(f.fits, k)));
   // Try to do without the hardest facts first; they come last.
   for (const x of [...items].reverse()) {
     const fewer = items.filter((y) => y !== x);
-    if (fitsOf(fewer).every((a) => place.every((m) => a[m.k] === m.digit))) items = fewer;
+    if (proves(fitsOf(fewer))) items = fewer;
   }
   const out: string[] = [];
-  const combos = distinctCombos(start.fits);
   const open = cells.filter((c) => !values[c]);
+  // Once a cage has a digit, only what its open cells can be matters.
+  const sets = (list: number[][]) => distinctCombos(list.map((a) => a.filter((_, k) => !values[cells[k]])));
+  const combos = sets(start.fits);
+  const rest = remainder(n, cage, values);
+  if (rest) out.push(rest.text);
   const gone = new Map<number, number[]>();
   const all = arrangements(n, cage);
   for (let d = 1; d <= n; d++) {
@@ -266,14 +317,14 @@ export function story(n: number, f: Facts, moves: { cell: Cell; digit: number }[
     for (let line = 0; line < 2 * n; line++)
       if (open.every((c) => linesOf(n, c).includes(line)) && lineCells(n, line).some((c) => values[c] === d)) gone.set(line, [...gone.get(line) ?? [], d]);
   }
-  const name = capital(cagePlace(n, cage));
+  const name = rest ? 'They' : filled.length ? `The open cells of ${cagePlace(n, cage)}` : capital(cagePlace(n, cage));
   if (combos.length <= 4) {
     const because = [...gone].map(([line, ds]) => `${lineName(n, line)} already has ${joinWords(ds)}`);
-    out.push(`${because.length ? `${joinWords(because)}, so ${cagePlace(n, cage)}` : name} can only be ${joinWords(combos.map(braces), 'or')}.`);
+    out.push(`${because.length ? `${joinWords(because)}, so ${name.replace(/^T/, 't')}` : name} can only be ${joinWords(combos.map(braces), 'or')}.`);
   }
   out.push(...items.map((x) => x.text()));
   const left = fitsOf(items);
-  const now = distinctCombos(left);
+  const now = sets(left);
   if (items.length && now.length <= 2 && now.length < combos.length && !out.at(-1)!.endsWith(`${braces(now[0])}.`)) out.push(`That leaves ${joinWords(now.map(braces), 'or')}.`);
   const digitsLeft = left.reduce((m, a) => m | maskOfOpen(a, cells, values), 0);
   for (const m of place) {
@@ -292,6 +343,7 @@ export function story(n: number, f: Facts, moves: { cell: Cell; digit: number }[
     });
     for (const text of why) if (!out.includes(text)) out.push(text);
   }
+  if (!place.length) out.push(`So ${joinWords(open.map((c) => `${cellName(n, c)} is ${joinWords(digits(unionAt(f.fits, cells.indexOf(c))), 'or')}`))}.`);
   return out.join('\n');
 }
 const maskOfOpen = (a: readonly number[], cells: Cell[], values: readonly number[]) => cells.reduce((m, c, k) => (values[c] ? m : m | bit(a[k])), 0);
@@ -317,6 +369,25 @@ export function placement(grid: Grid, values: readonly number[]): { cell: Cell; 
     }
   }
   return null;
+}
+
+/** The cage where these tests leave the least open and tell the player something new. */
+export function elimination(grid: Grid, values: readonly number[], fresh: (removed: { cell: Cell; mask: number }[]) => boolean): { cage: Cage; technique: Technique; text: string; removed: { cell: Cell; mask: number }[] } | null {
+  const { n, cages } = grid;
+  let best: { f: Facts; open: number; removed: { cell: Cell; mask: number }[] } | null = null;
+  for (const [i, cage] of cages.entries()) {
+    const cells = cage.cells.filter((c) => !values[c]);
+    if (!cells.length) continue;
+    const f = hardFacts(grid, values, i);
+    if (!f.fits.length) continue;
+    const removed = cells.map((cell) => ({ cell, mask: fullMask(n) & ~unionAt(f.fits, cage.cells.indexOf(cell)) }));
+    const open = removed.reduce((x, r) => x + n - count(r.mask), 0) / cells.length;
+    // Four or more digits a cell is no step worth taking.
+    if (open < 4 && (!best || open < best.open) && fresh(removed)) best = { f, open, removed };
+  }
+  if (!best) return null;
+  const { f, removed } = best;
+  return { cage: f.cage, technique: f.rules[0]?.technique ?? (f.claims.length ? 'claim' : 'cage'), text: story(n, f), removed };
 }
 
 export const isBent = (n: number, cells: Cell[]) =>
