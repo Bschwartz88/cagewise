@@ -8,7 +8,11 @@ Newest section first. Write each section for an AI that has never seen this proj
 - Wording: headlines say "The R3C3 cell" or "The 56× cage", and the cage odds give an example comparing the cage's share with the cell's.
 - Start: a first visit asks for size and level, and any choice can be made the default (`usual` in `src/prefs.ts`). An unfinished game still reopens. The size and level in the header open the same dialog.
 - Clearing: "Clear cage notes", "Clear all notes" and "Start over", desktop only so far. Undo restores them.
-- Waiting on the owner: play the published version; decide on the LM Studio lessons.
+- Live check after publishing passed (`node scripts/live.mjs`: Chrome and simulated iPhone, no errors, offline reopen in Chrome).
+- Waiting on the owner: play the published version, then share the CSV from Settings, "Save as spreadsheet".
+- Next: test LM Studio's advice on those real games before building the lessons. The first test worked but gave generic advice (`docs/DESIGN.md`).
+- Not done: clear buttons on the phone layout. Not tested: a physical iPhone; the chime by ear.
+- Git: commits after `6b0e193` are notes only and not pushed. Pushing them republishes the site, so ask first.
 
 ## 23 Dec 2026, Claude Code: the owner's first feedback, built locally
 - State: published later the same day, with the second round. 43 unit and 36 browser tests pass.
