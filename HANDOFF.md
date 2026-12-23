@@ -2,6 +2,14 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
+## 23 Dec 2026, Claude Code: end of session, start here
+- State: everything is live. The published code is `64beaa2`; its workflow passed, and `scripts/live.mjs` passed on the live site in Chrome and a simulated iPhone. Later commits are notes only and not pushed. Pushing them republishes the site, so ask first.
+- What the owner wants from the coach: a proof a person can follow. Name the few options, try each, say which fails and why. When they report a confusing text, turn their board into a test first ("works a column through case by case" in `test/review.test.ts` is the model).
+- Where the wording lives: `story`, `ruling` and `whyNoCombo` in `src/coach/facts.ts`; the tests in `src/coach/tests.ts`; totals in `totalText` in `src/engine/totals.ts`.
+- After any change to coach math, check two things on 7x7, 8x8 and 9x9: no cage loses its true solution, and the number of cages settled on an empty board barely moves. A test in `test/review.test.ts` covers the first on one puzzle per size. The wider probe was a throwaway script and is not in the repo.
+- Open: shorten reasons that rest on several other cages (the longest seen was over 1,000 characters), and totals over two or three rows, which are heavy to read.
+- Not tested: a physical iPhone.
+
 ## 23 Dec 2026, Claude Code: more tests in the coach, published
 - State: published. 77 unit and 56 browser tests pass.
 - Why: the owner asked for the same reasoning on all sizes, and for bent cages: a 12+ with a 6 below leaves 6 for the two cells on top, which feeds the row's 28.
@@ -31,7 +39,7 @@ Newest section first. Write each section for an AI that has never seen this proj
 - Not done, on purpose: hard math that runs to the end (it would solve the puzzle); the card keeps its launcher line because the dashboard and the check read it; old commits keep their session links and address, because removing them means rewriting published history.
 - To know: the coach reaches further, so it proves a digit in more cages from the empty board. If that gives too much away, shorten the reach in `facts.ts`.
 - Known: `npm audit` lists 4 moderate problems in build tools; the fix downgrades `vite-plugin-pwa`, so it was left.
-- Git: commits after `236a917` are notes and the live-check script only, not pushed. Pushing them republishes the site, so ask first. Commit messages carry no session links (review item the owner accepted).
+- Git: commit messages carry no session links (review item the owner accepted).
 
 ## 23 Dec 2026, Claude Code: each visit starts with an empty board, published
 - State: published 23 Dec 2026 with the owner's OK, together with the section below. 48 unit and 48 browser tests pass; both changes were also checked on the live site in Chrome.
