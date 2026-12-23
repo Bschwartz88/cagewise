@@ -7,15 +7,27 @@ export interface Prefs {
   sound: boolean;
   /** Desktop only: the coach panel is showing. */
   coach: boolean;
+  /** The coach explains the words cell and cage until the player closes that. */
+  glossary: boolean;
   /** The size and level the player wants picked by default; null until they choose. */
   usual: { n: GridSize; level: Level } | null;
 }
-const defaults: Prefs = { tidy: false, sound: true, coach: true, usual: null };
+const defaults: Prefs = { tidy: false, sound: true, coach: true, glossary: true, usual: null };
 const KEY = 'cagewise.prefs.v1';
+
+/** Reads stored settings, keeping only values the app knows. A bad size would leave the puzzle maker running for ever. */
+export function readPrefs(text: string | null): Prefs {
+  let p: Partial<Record<keyof Prefs, unknown>> | null = null;
+  try { p = JSON.parse(text ?? 'null'); } catch { /* the defaults do */ }
+  const flag = (k: 'tidy' | 'sound' | 'coach' | 'glossary') => (typeof p?.[k] === 'boolean' ? p[k] as boolean : defaults[k]);
+  const u = p?.usual as Prefs['usual'] | undefined;
+  const usual = u && [7, 8, 9].includes(u.n) && ['easy', 'medium', 'hard'].includes(u.level) ? { n: u.n, level: u.level } : null;
+  return { tidy: flag('tidy'), sound: flag('sound'), coach: flag('coach'), glossary: flag('glossary'), usual };
+}
 
 export function usePrefs() {
   const [prefs, set] = useState<Prefs>(() => {
-    try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return defaults; }
+    try { return readPrefs(localStorage.getItem(KEY)); } catch { return defaults; }
   });
   const change = (p: Partial<Prefs>) => {
     const next = { ...prefs, ...p };

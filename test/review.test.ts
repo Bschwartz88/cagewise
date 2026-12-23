@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { analyzeCage, percent } from '../src/coach/analyze';
+import { whyNot } from '../src/coach/cannot';
+import { nextStep } from '../src/coach/next';
+import { explain } from '../src/coach/why';
+import { solveLogic, startMasks, type Technique } from '../src/engine/logic';
+import { totals, totalText } from '../src/engine/totals';
+import { arrangements, MAX_CAGE } from '../src/engine/tuples';
+import type { Op } from '../src/engine/types';
+import { newGame, restore } from '../src/game';
+import { generatePuzzle } from '../src/generator/generate';
+import { readPrefs } from '../src/prefs';
+import { summarize, toCsv } from '../src/record';
+import { at, boardOf, gridOf } from './helpers';
+
+type A = ReturnType<typeof analyzeCage>;
+const odds = (a: A, d: number) => a.odds.find((o) => o.digit === d)!;
+type C = [Op, number, ...[number, number][]];
+
+describe('hard math reaches further, by proof only', () => {
+  it('a bent cage claims a digit again on a line where it is not placed yet', () => {
+    const g = gridOf(7, ['+', 8, [2, 4], [2, 5]], ['+', 5, [1, 1], [2, 1], [2, 2]]);
+    const a = analyzeCage(g, boardOf(7, [[1, 1, 2]]), 0); // the 5+ cage must be 2, 1, 2
+    expect(a.hardCombos).toEqual([[3, 5]]);
+    expect(whyNot(7, a, at(7, 2, 4), 2)).toContain('must be in Row 2');
+  });
+  it('sees the only place left for a digit in a row', () => {
+    const g = gridOf(7, ['+', 10, [1, 1], [2, 1]]);
+    const b = boardOf(7, [2, 3, 4, 5, 6, 7].map((c) => [c === 2 ? 3 : c, c, 7] as [number, number, number]).map(([r, c, d]) => [r === 3 && c === 3 ? 2 : r, c, d]));
+    const a = analyzeCage(g, b, 0);
+    expect(a.verdict).toBe('forced');
+    expect(a.moves).toEqual([{ cell: 0, digit: 7 }, { cell: 7, digit: 3 }]);
+    expect(whyNot(7, a, 0, 4)).toBe('R1C1 is the only place left for 7 in Row 1.');
+    expect(nextStep(g, b)).toMatchObject({ technique: 'hidden-single', place: { cell: 0, digit: 7 } });
+  });
+  it('follows a claim that rests on another claim, and explains it', () => {
+    // 3+ takes 1 and 2 in Row 1, so the bent 6× cage must put its 1 in Row 2.
+    const g = gridOf(7, ['+', 5, [2, 5], [2, 6]], ['+', 3, [1, 6], [1, 7]], ['×', 6, [1, 1], [2, 1]]);
+    const a = analyzeCage(g, boardOf(7), 0); // 14 or 23
+    expect(a.hardCombos).toEqual([[1, 4], [2, 3]]);
+    const h = analyzeCage(gridOf(7, ['+', 5, [2, 5], [2, 6]], ['+', 3, [1, 6], [1, 7]], ['×', 5, [1, 1], [2, 1]]), boardOf(7), 0);
+    expect(h.hardCombos).toEqual([[2, 3]]);
+    const why = whyNot(7, h, at(7, 2, 5), 1)!;
+    expect(why).toContain('The 5× cage at R1C1');
+    expect(why).toContain("Its 1 can't be in R1C1: The 3+ cage at R1C6 can only be {1, 2}.");
+  });
+  const row: C[] = [['+', 12, [1, 1], [1, 2], [1, 3]], ['+', 13, [1, 4], [1, 5], [1, 6]], ['+', 8, [1, 7], [2, 7]]];
+  it('subtracts a row from its fixed sum', () => {
+    const a = analyzeCage(gridOf(7, ...row), boardOf(7), 2);
+    expect(a.moves).toContainEqual({ cell: 6, digit: 3 });
+    expect(whyNot(7, a, 6, 5)).toBe('Row 1 adds up to 28. The other cells there take 25, which leaves 3 for R1C7.');
+    const s = solveLogic(gridOf(7, ...row), startMasks(7, Array(49).fill(0)), 3, true);
+    expect(s.masks[6]).toBe(1 << 3);
+  });
+  it('divides a row into its fixed product', () => {
+    const g = gridOf(7, ['×', 12, [1, 1], [1, 2], [1, 3]], ['×', 210, [1, 4], [1, 5], [1, 6]], ['+', 5, [1, 7], [2, 7]]);
+    expect(analyzeCage(g, boardOf(7), 2).moves).toContainEqual({ cell: 6, digit: 2 });
+    const t = [...totals(7, g.cages, g.cages.map((c) => arrangements(7, c)), startMasks(7, Array(49).fill(0)))].find((x) => x.kind === 'product')!;
+    expect(totalText(7, t)).toBe('Row 1 multiplies to 5,040. The other cells there account for 2,520, which leaves 2 for R1C7.');
+  });
+  it('never uses a total on a row it does not know completely', () => {
+    const a = analyzeCage(gridOf(7, row[0], row[2]), boardOf(7), 1);
+    expect(a.facts.rules).toEqual([]);
+  });
+  it('every elimination the solver makes keeps the right digit, whatever the technique', () => {
+    const seen = new Set<Technique>();
+    for (const [n, seeds] of [[7, 6], [8, 4], [9, 3]] as const) for (let seed = 1; seed <= seeds; seed++) {
+      const p = generatePuzzle(n, 'hard', seed);
+      for (const s of solveLogic(p, startMasks(n, Array(n * n).fill(0)), 3, true).steps) {
+        seen.add(s.technique);
+        for (const r of s.removed) if (r.mask & (1 << p.solution[r.cell])) throw new Error(`${p.id}: ${s.text}`);
+      }
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['total', 'line-claim', 'claim']));
+  }, 60_000);
+  it('still warns of a guess: the coach is not a solver', () => {
+    const p = generatePuzzle(9, 'hard', 1);
+    expect(p.cages.some((c) => analyzeCage(p, boardOf(9), c.id).verdict === 'guess')).toBe(true);
+  });
+});
+
+describe('each solver technique on its own', () => {
+  const run = (keep: (r: number, c: number) => number[], want: Technique) => {
+    const masks = Array.from({ length: 49 }, (_, i) => keep(Math.floor(i / 7) + 1, (i % 7) + 1).reduce((m, d) => m | (1 << d), 0));
+    return solveLogic({ n: 7, cages: [] }, masks, 3, true).steps.find((s) => s.technique === want);
+  };
+  const all = [1, 2, 3, 4, 5, 6, 7];
+  it('X-wing', () => {
+    const s = run((r, c) => ((r === 2 || r === 5) && c !== 3 && c !== 6 ? all.filter((d) => d !== 4) : all), 'x-wing')!;
+    expect(s.removed.map((x) => x.cell).sort((a, b) => a - b)).toEqual([1, 3, 4, 6, 7].flatMap((r) => [at(7, r, 3), at(7, r, 6)]));
+    expect(s.removed.every((x) => x.mask === 16)).toBe(true);
+    const t = run((r, c) => ((c === 2 || c === 5) && r !== 3 && r !== 6 ? all.filter((d) => d !== 4) : all), 'x-wing')!;
+    expect(t.text).toBe('In Column 2 and Column 5, 4 fits only in Row 3 and Row 6, so no other cell in Row 3 and Row 6 can be 4.');
+  });
+  it('group of four', () => {
+    const s = run((r, c) => (r === 1 && c > 3 ? [4, 5, 6, 7] : all), 'quad')!;
+    expect(s.removed.map((x) => x.cell)).toEqual([0, 1, 2]);
+  });
+  it('hidden triple', () => {
+    // On 9 wide, three hidden digits leave six other cells, too many for a group of four.
+    const masks = Array.from({ length: 81 }, (_, i) => (i > 2 && i < 9 ? 0b1111110000 : 0b1111111110));
+    const s = solveLogic({ n: 9, cages: [] }, masks, 3, true).steps.find((x) => x.technique === 'hidden-triple')!;
+    expect(s.removed).toEqual([0, 1, 2].map((cell) => ({ cell, mask: 0b1111110000 })));
+  });
+});
+
+describe('pencil marks', () => {
+  it('two digits that would empty one noted cell cannot both be used', () => {
+    const g = gridOf(9, ['+', 9, [1, 1], [1, 2]]); // 18 27 36 45
+    const a = analyzeCage(g, boardOf(9, [], [[1, 5, [2, 7]]]), 0);
+    expect(a.notesCombos).toEqual([[1, 8], [3, 6], [4, 5]]);
+    expect(odds(a, 2).leaning).toBe(0);
+    expect(a.fromNotes.join()).toContain('R1C5 is noted {2, 7} and must keep a digit');
+  });
+  it('one noted cell counts once, for the share of its digits left free', () => {
+    const a = analyzeCage(gridOf(9, ['+', 9, [1, 1], [1, 2]]), boardOf(9, [], [[1, 5, [2, 7, 8]]]), 0);
+    expect(odds(a, 2).leaning).toBeCloseTo((1 / 3) / (2 / 3 + 1 / 3 + 1 + 1)); // {2, 7} leaves 1 of 3, {1, 8} leaves 2 of 3
+    const why = explain(9, a, 2);
+    expect(why.lines[0]).toBe(`Hard math: 2/8 (25%) → Weighted: 0.667 / 6.000 = ${percent(odds(a, 2).leaning)}.`);
+    expect(why.lines[1]).toContain('×1/3 (R1C5 {2, 7, 8}) = 0.333.');
+  });
+  it('a pair with one cell in the cage and one outside clears the other cage cells', () => {
+    const g = gridOf(9, ['+', 14, [1, 1], [1, 2], [1, 3]]);
+    const a = analyzeCage(g, boardOf(9, [], [[1, 1, [2, 8]], [1, 5, [2, 8]]]), 0);
+    for (const x of a.cells.slice(1)) for (const o of x.odds) expect([2, 8]).not.toContain(o.digit);
+  });
+  it('finds the only noted place for a digit', () => {
+    const g = gridOf(7, ['+', 8, [1, 1], [2, 1]]);
+    const a = analyzeCage(g, boardOf(7, [], [[1, 2, [1, 2]], [1, 3, [2, 3]], [1, 4, [3, 4]], [1, 5, [4, 5]], [1, 6, [5, 6]], [1, 7, [1, 6]]]), 0);
+    expect(a).toMatchObject({ verdict: 'forced-notes', moves: [{ cell: 0, digit: 7 }, { cell: 7, digit: 1 }] });
+  });
+  it('says when notes contradict each other', () => {
+    const g = gridOf(7, ['+', 9, [1, 1], [2, 1]]);
+    const a = analyzeCage(g, boardOf(7, [], [[1, 3, [1, 2]], [1, 4, [1, 2]], [1, 5, [1, 2]]]), 0);
+    expect(a.verdict).toBe('notes-clash');
+    expect(a.detail).toBe("R1C3, R1C4 and R1C5 (Row 1) are noted with only {1, 2}: 3 cells can't share 2 digits.");
+  });
+});
+
+describe('stored data is checked before use', () => {
+  const p = generatePuzzle(7, 'easy', 3);
+  const saved = (change: object = {}) => restore(JSON.stringify({ ...newGame(p), ...change }));
+  it('takes a good game and refuses a damaged one', () => {
+    expect(saved()).toEqual(newGame(p));
+    const cages = (f: (c: (typeof p.cages)[number], i: number) => object) => ({ puzzle: { ...p, cages: p.cages.map((c, i) => ({ ...c, ...f(c, i) })) } });
+    for (const bad of [
+      { puzzle: { ...p, n: 12 } }, { puzzle: { ...p, level: 'x' } }, { values: [1] }, { values: p.solution.map(() => 8) }, { notes: p.solution.map(() => 1) },
+      { notes: p.solution.map(() => -2) }, cages((_, i) => ({ id: i + 1 })), cages(() => ({ op: 'eval' })), cages((c, i) => (i ? {} : { cells: [...c.cells.slice(1), 99] })), cages(() => ({ target: '5' })),
+    ]) expect(saved(bad)).toBeNull();
+    for (const text of [null, '', '5', '[]', '{"puzzle":null}', 'oops']) expect(restore(text)).toBeNull();
+  });
+  it('drops damaged extras but keeps the game', () => {
+    expect(saved({ log: [{ kind: 'place' }], past: [{}], selected: 400, wrong: ['x'], played: 'long' })).toMatchObject({ log: [], past: [], selected: 0, wrong: [], played: 0 });
+  });
+  it('settings fall back to the defaults', () => {
+    expect(readPrefs('{"usual":{"n":70,"level":"easy"},"sound":"yes","tidy":true}')).toEqual({ tidy: true, sound: true, coach: true, glossary: true, usual: null });
+    expect(readPrefs('nope').usual).toBeNull();
+    expect(readPrefs('{"usual":{"n":9,"level":"hard"}}').usual).toEqual({ n: 9, level: 'hard' });
+  });
+  it('a spreadsheet never gets a formula', () => {
+    const r = summarize({ puzzle: p, log: [], played: 0, partial: false }, new Date(0));
+    for (const text of ['=1+1', '+1', '-1', '@x', '\tx', '\r=1']) expect(toCsv([{ ...r, hardestStep: text }])).toContain(`"'${text}"`);
+  });
+  it('refuses cages too big to work out', () => {
+    expect(() => arrangements(9, { cells: Array.from({ length: MAX_CAGE + 1 }, (_, i) => i), op: '+', target: 30 })).toThrow(RangeError);
+    expect(() => solveLogic(gridOf(7, ['+', 12, [1, 1], [1, 2]]), startMasks(7, Array(49).fill(0)), 3)).not.toThrow();
+  });
+});

@@ -2,6 +2,17 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
+## 23 Dec 2026, Claude Code: code review applied, not published
+- State: committed on `main`, not pushed. 69 unit and 52 browser tests pass. The owner asked for every recommendation of an outside review unless there was an objection.
+- Coach: new `src/coach/facts.ts` holds hard math with a reason for every elimination. It now finds the only place for a digit in a line, claims that rest on other claims, and row and column totals. Fixed: bent cages missed a repeated digit; notes could give odds to an arrangement that leaves another cell empty.
+- Useful step: offers a digit that can be placed now before any smaller deduction.
+- Wording: one-line headlines ("R7C6 (cell): 3 or 7"), shorter reasons, one decimal everywhere. The cell/cage explanation closes with "Got it" and returns with the ? button.
+- Security: see "Security" in `docs/DESIGN.md`. The new publishing workflow has not run yet; watch its first run.
+- Not done, on purpose: hard math that runs to the end (it would solve the puzzle); the card keeps its launcher line because the dashboard and the check read it; old commits keep their session links and address, because removing them means rewriting published history.
+- To know: on easy puzzles the coach can now prove a digit in most cages from the empty board (76 of 105 on 7x7, was 32). If that gives too much away, shorten the reach in `facts.ts`.
+- Known: `npm audit` lists 4 moderate problems in build tools; the fix downgrades `vite-plugin-pwa`, so it was left.
+- Waiting on the owner: OK to push, which publishes.
+
 ## 23 Dec 2026, Claude Code: each visit starts with an empty board, published
 - State: published 23 Dec 2026 with the owner's OK, together with the section below. 48 unit and 48 browser tests pass; both changes were also checked on the live site in Chrome.
 - Publishing: the first run failed in `deploy-pages` ("No artifacts named github-pages") because GitHub listed the upload late. Running the workflow again fixed it.

@@ -4,10 +4,10 @@
 - Status: testing
 - Purpose: Number-cage puzzles from 7x7 to 9x9 for Chrome and iPhone, with a coach that shows the odds and warns when a move is a guess.
 - Built with: Claude Code, 22 Dec 2026
-- Last updated: 23 Dec 2026, Claude Code, each visit starts empty, a click removes a placed digit (published)
+- Last updated: 23 Dec 2026, Claude Code, code review applied: security, stronger coach math, shorter wording (not published)
 - Runtime: node
 - Environment: node_modules (plus a private WebKit for tests in .browsers)
-- Start: _Launchers\Cagewise.bat (opens the published site in Chrome); on the iPhone, https://bschwartz88.github.io/cagewise/
+- Start: _Launchers\Cagewise.bat (opens the published site in Chrome); on the iPhone, the same GitHub Pages address
 - Port: 8745 (local copy, only while started); 8746 (browser tests, only while they run)
 - Shared tools used: Node 22 (build and tests); Chrome (launcher; browser tests run it in the background with a blank profile); Git and GitHub CLI
 - Writes outside its folder: none

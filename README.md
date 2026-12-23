@@ -1,6 +1,6 @@
 # Cagewise
 
-Number-cage logic puzzles from 7×7 to 9×9, with a coach that does the math out loud. Play it at https://bschwartz88.github.io/cagewise/
+Number-cage logic puzzles from 7×7 to 9×9, with a coach that does the math out loud. Play it on this repository's GitHub Pages site: `https://<repository owner>.github.io/cagewise/`
 
 Pick a cell and the coach says what can go there, how likely each digit is, and whether any move in its cage is justified. Point at any percentage to see the working. When none is, it says so and points to a better place to look. It never uses trial and error.
 
@@ -14,6 +14,8 @@ Pick a cell and the coach says what can go there, how likely each digit is, and 
 **On an iPhone:** open the address in Safari, tap Share, then Add to Home Screen.
 
 **Keys:** arrows move, 1–9 places, Shift+1–9 adds a note, clicking the selected cell removes its digit and brings back its notes, Shift+click selects several cells for notes, A notes every digit, P keeps the pencil on, C shows or hides the coach, Esc clears a highlight, Backspace clears, Ctrl+Z undoes.
+
+The `?` button in the coach explains the words cell and cage.
 
 ## Development
 Node 22 or later. `npm ci`, then `npm run dev` (port 8745), `npm test`, or `npm run test:e2e` (port 8746; needs Chrome, plus WebKit kept in `.browsers`). A push to `main` tests and publishes.

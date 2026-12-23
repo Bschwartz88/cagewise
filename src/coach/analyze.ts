@@ -1,8 +1,9 @@
 import { bit, count, digits, has } from '../engine/bits';
-import { cageLabel, cellName, colOf, lineCells, lineName, linesOf, peers, rowOf } from '../engine/lines';
-import { cagePlace, claimedDigits, joinWords, nakedSubsets } from '../engine/logic';
+import { aligned, cageLabel, cellName, lineCells, lineName, linesOf, peers } from '../engine/lines';
+import { cagePlace, capital, joinWords, nakedSubsets } from '../engine/logic';
 import { arrangements, distinctCombos } from '../engine/tuples';
 import type { Board, Cage, Cell, Grid } from '../engine/types';
+import { type Facts, hardFacts, hardMasks, isBent, unionAt, waysLeft } from './facts';
 
 export type Verdict =
   | 'solved' // filled in and correct for this cage
@@ -10,7 +11,7 @@ export type Verdict =
   | 'forced' // a cell has one possible digit
   | 'digits' // certain digits, order open
   | 'forced-notes' | 'digits-notes' // the same, if the notes are right
-  | 'notes-clash' // the notes rule out every combination
+  | 'notes-clash' // the notes can't all be right
   | 'lean' // a clear favourite, not proof
   | 'guess';
 
@@ -19,7 +20,9 @@ export interface DigitOdds {
   /** Arrangements that fit hard math and use the digit in an open cell. */
   hits: number;
   hard: number;
-  /** The same share once pencil marks are counted. */
+  /** The same count among the arrangements the notes allow. */
+  liveHits: number;
+  /** The share once pencil marks are counted. */
   leaning: number;
 }
 
@@ -40,25 +43,28 @@ export interface Fit {
   weight: number;
 }
 
-/** Another cell's notes compete for a digit this cage could use. */
-export interface Claim { cell: Cell; digit: number; rival: Cell; mask: number }
+/** A noted cell outside the cage that shares a line with some of its open cells (`at`, as places in the cage). */
+export interface Rival { cell: Cell; mask: number; at: number[] }
 
-/** A digit an open cell can't hold because of something outside its cage. */
-export interface Bar { cell: Cell; digit: number; reason: string }
+/** The rival's noted digits that an arrangement would use up. The rival keeps the rest, and needs at least one. */
+export const taken = (r: Rival, a: readonly number[]) => r.at.reduce((m, k) => m | bit(a[k]), 0) & r.mask;
 
 export interface Analysis {
   cage: Cage;
   verdict: Verdict;
   headline: string;
   detail: string;
+  /** What hard math found, with the reasons behind it. */
+  facts: Facts;
   /** Every combination the target and shape allow on an empty board. */
   allCombos: number[][];
   hardCombos: number[][];
   notesCombos: number[][];
   /** Every arrangement hard math allows. Both odds panels are counted from this one list. */
   fits: Fit[];
-  claims: Claim[];
-  bars: Bar[];
+  rivals: Rival[];
+  /** Set when notes contradict each other, whatever this cage holds. */
+  clash: string | null;
   odds: DigitOdds[];
   cells: CellOdds[];
   moves: { cell: Cell; digit: number }[];
@@ -79,124 +85,88 @@ export const percent = (p: number) => {
 };
 const plural = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`;
 
-/** Arrangements that agree with the digits on the board, and nothing else. */
-function placedFits({ n }: Grid, { values }: Board, cage: Cage): number[][] {
-  const inside = new Set(cage.cells);
-  const blocked = cage.cells.map((c) => {
-    if (values[c]) return ~bit(values[c]);
-    return peers(n, c).reduce((m, p) => (values[p] && !inside.has(p) ? m | bit(values[p]) : m), 0);
-  });
-  return arrangements(n, cage).filter((a) => a.every((d, k) => !has(blocked[k], d)));
-}
-
 /** Notes less the digits already placed on the same lines, so an outdated note can't mislead the coach. */
 export const liveNotes = (n: number, { values, notes }: Board): number[] =>
   notes.map((m, c) => (m && !values[c] ? peers(n, c).reduce((x, p) => (values[p] ? x & ~bit(values[p]) : x), m) : 0));
 
-/** Spells out why another cage is certain to use a digit in a line. */
-function claimReason({ n }: Grid, { values }: Board, other: Cage, fits: number[][], line: number, d: number): string {
-  if (other.cells.length === 1) return `${cellName(n, other.cells[0])} is a single-cell cage worth ${d}, which uses up the ${d} in ${lineName(n, line)}.`;
-  const place = cagePlace(n, other);
-  const combos = distinctCombos(fits);
-  const open = combos.length === 1 ? `${place[0].toUpperCase() + place.slice(1)} can only be ${braces(combos[0])}.`
-    : combos.length <= 3 ? `${place[0].toUpperCase() + place.slice(1)} can only be ${joinWords(combos.map(braces), 'or')}, so it needs a ${d}.`
-    : `Every combination left for ${place} has a ${d}.`;
-  const elsewhere = other.cells.flatMap((c, k) => {
-    if (values[c] || linesOf(n, c).includes(line) || !arrangements(n, other).some((a) => a[k] === d)) return [];
-    const by = peers(n, c).find((p) => values[p] === d);
-    if (by === undefined) return [`It can't put the ${d} in ${cellName(n, c)}, because no arrangement left allows that.`];
-    const shared = linesOf(n, by).find((l) => linesOf(n, c).includes(l))!;
-    return [`Its ${d} can't be in ${cellName(n, c)}, because ${lineName(n, shared)} already has a ${d} at ${cellName(n, by)}.`];
-  });
-  return [open, ...elsewhere, `So its ${d} must be in ${lineName(n, line)}, and no other cell there can be ${d}.`].join(' ');
+/** The hard-math bullets: one line for the count, one for placed digits, one for each cage or line that helps. */
+function hardLines(n: number, f: Facts, allCombos: number[][], hardCombos: number[][]): string[] {
+  const { cage, values } = f;
+  const { cells } = cage;
+  const label = cageLabel(cage);
+  const names = (cs: Cell[]) => joinWords(cs.map((c) => cellName(n, c)));
+  const open = cells.filter((c) => !values[c]);
+  const out: string[] = [];
+  const [all, left] = [allCombos.length, hardCombos.length];
+  if (all === 1) out.push(`In a ${n}×${n} grid, a ${cells.length}-cell ${label} cage has only one valid combination: ${braces(allCombos[0])}.`);
+  else if (left === 1) out.push(`1 of ${all} combinations survives hard math: ${braces(hardCombos[0])}.`);
+  else out.push(left === all ? `All ${all} combinations survive hard math.` : `${left} of ${all} combinations survive hard math.`);
+  if (cells.length > 2 && isBent(n, cells) && allCombos.some((s) => new Set(s).size < s.length)) out.push('The cage bends, so a digit may repeat in cells that share no row or column.');
+
+  const inside = cells.filter((c) => values[c]).map((c) => values[c]);
+  if (inside.length && open.length) out.push(`Already in this cage: ${joinWords(inside)}.`);
+  const base = arrangements(n, cage);
+  const blocked: string[] = [];
+  for (let d = 1; d <= n; d++) {
+    const at = open.filter((c) => base.some((a) => a[cells.indexOf(c)] === d));
+    const by = at.map((c) => peers(n, c).find((p) => values[p] === d && !cells.includes(p)));
+    const hit = at.filter((_, i) => by[i] !== undefined);
+    if (!hit.length) continue;
+    const lines = [...new Set(hit.map((c) => linesOf(n, by[at.indexOf(c)]!).find((l) => linesOf(n, c).includes(l))!))];
+    blocked.push(`${d} ${hit.length === at.length ? 'anywhere in this cage' : `in ${names(hit)}`} (${lines.map((l) => lineName(n, l)).join(', ')})`);
+  }
+  if (blocked.length) out.push(`Blocked by placed digits: ${blocked.join('; ')}.`);
+  for (const c of f.claims) {
+    const ds = joinWords(digits(c.cut));
+    const many = count(c.cut) > 1;
+    const result = c.at.length === open.length ? `${ds} ${many ? 'are' : 'is'} out of this cage` : `${ds} can't go in ${names(c.at)}`;
+    out.push(c.cage.cells.length === 1 ? `${cellName(n, c.cage.cells[0])} is a single-cell cage worth ${ds}, so ${result}.`
+      : `${capital(cagePlace(n, c.cage))} must use ${joinWords(digits(c.mask))} in ${lineName(n, c.line)}, so ${result}.`);
+  }
+  return [...out, ...f.rules.map((r) => r.reason())];
 }
 
-const unionAt = (fits: number[][], k: number) => fits.reduce((m, a) => m | bit(a[k]), 0);
+/** Two cells noted {4}, or three noted {1, 2} between them, can't all be right. Finds the smallest such group. */
+function overfull(cells: (readonly [Cell, number])[]): { cells: Cell[]; mask: number } | null {
+  for (let size = 2; size <= 4; size++) {
+    const usable = cells.filter(([, m]) => m && count(m) < size);
+    const pick = (from: number, chosen: Cell[], mask: number): { cells: Cell[]; mask: number } | null => {
+      if (count(mask) >= size) return null;
+      if (chosen.length === size) return { cells: chosen, mask };
+      for (let i = from; i < usable.length; i++) {
+        const found = pick(i + 1, [...chosen, usable[i][0]], mask | usable[i][1]);
+        if (found) return found;
+      }
+      return null;
+    };
+    const found = pick(0, [], 0);
+    if (found) return found;
+  }
+  return null;
+}
 
 export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis {
   const { n, cages } = grid;
   const { values } = board;
   const notes = liveNotes(n, board);
-  const cage = cages.find((c) => c.id === cageId)!;
+  const index = cages.findIndex((c) => c.id === cageId);
+  const cage = cages[index];
   const { cells } = cage;
   const open = cells.flatMap((c, k) => (values[c] ? [] : [k]));
   const label = cageLabel(cage);
+  const names = (cs: Cell[]) => joinWords(cs.map((c) => cellName(n, c)));
+
+  // Layers 1 and 2: the target and shape, digits on the board, and what other cages and lines prove.
   const base = arrangements(n, cage);
   const allCombos = distinctCombos(base);
-  const hard: string[] = [];
-  const fromNotes: string[] = [];
-  const leans: string[] = [];
-
-  // Layer 1: the target and the shape.
-  const size = `${cells.length}-cell`;
-  if (cells.length === 1) hard.push(`A single-cell cage gives its digit away: ${cage.target}.`);
-  else if (allCombos.length === 1) hard.push(`In a ${n}×${n} grid, a ${size} ${label} cage has only one valid combination: ${braces(allCombos[0])}.`);
-  else hard.push(`In a ${n}×${n} grid, this ${size} ${label} cage starts with ${plural(allCombos.length, 'valid combination')}.`);
-  if (cells.length > 2) {
-    const straight = cells.every((c) => rowOf(n, c) === rowOf(n, cells[0])) || cells.every((c) => colOf(n, c) === colOf(n, cells[0]));
-    if (!straight && allCombos.some((s) => new Set(s).size < s.length)) hard.push('The cage bends, so a digit may repeat in cells that share no row or column.');
-  }
-
-  // Layer 2: digits on the board, then digits other cages are certain to use.
-  const filledHere = cells.filter((c) => values[c]).map((c) => values[c]);
-  const before = distinctCombos(base.filter((a) => a.every((d, k) => !values[cells[k]] || values[cells[k]] === d)));
-  if (open.length && before.length && before.length < allCombos.length)
-    hard.push(`${joinWords(filledHere)} ${filledHere.length === 1 ? 'is' : 'are'} placed in this cage, which leaves ${before.length === 1 ? `only ${braces(before[0])}` : `${before.length} of ${allCombos.length} combinations`}.`);
-  let fits = placedFits(grid, board, cage);
-  const bars: Bar[] = open.flatMap((k) => Array.from({ length: n }, (_, i) => i + 1).flatMap((digit) => {
-    const by = peers(n, cells[k]).find((p) => values[p] === digit && !cells.includes(p));
-    if (by === undefined) return [];
-    const shared = linesOf(n, by).find((l) => linesOf(n, cells[k]).includes(l))!;
-    return [{ cell: cells[k], digit, reason: `${lineName(n, shared)} already has a ${digit}, at ${cellName(n, by)}.` }];
-  }));
-  const possibleBefore = open.map((k) => unionAt(base, k));
-  for (let d = 1; d <= n; d++) {
-    const at = open.filter((_, i) => has(possibleBefore[i], d));
-    if (!at.length) continue;
-    const blockers = at.map((k) => peers(n, cells[k]).filter((p) => values[p] === d && !cells.includes(p)));
-    const hit = at.filter((_, i) => blockers[i].length);
-    if (!hit.length) continue;
-    const lines = [...new Set(hit.map((k) => {
-      const p = blockers[at.indexOf(k)][0];
-      return linesOf(n, p).find((l) => linesOf(n, cells[k]).includes(l))!;
-    }))].map((l) => lineName(n, l));
-    hard.push(hit.length === at.length
-      ? `${d} is out, because ${d} is already placed in ${joinWords(lines)}.`
-      : `${d} can't go in ${joinWords(hit.map((k) => cellName(n, cells[k])))}, because ${d} is already placed in ${joinWords(lines)}.`);
-  }
-  if (open.length && fits.length) {
-    const myLines = new Set(open.flatMap((k) => linesOf(n, cells[k])));
-    for (const other of cages) {
-      if (other.id === cage.id || other.cells.every((c) => values[c])) continue;
-      if (!other.cells.some((c) => linesOf(n, c).some((l) => myLines.has(l)))) continue;
-      const otherFits = placedFits(grid, board, other);
-      const filled = other.cells.reduce((m, c) => (values[c] ? m | bit(values[c]) : m), 0);
-      for (const { line, mask } of claimedDigits(n, other, otherFits)) {
-        const at = open.filter((k) => linesOf(n, cells[k]).includes(line));
-        const cut = mask & ~filled & at.reduce((m, k) => m | unionAt(fits, k), 0);
-        if (!cut) continue;
-        for (const digit of digits(cut)) {
-          const reason = claimReason(grid, board, other, otherFits, line, digit);
-          bars.push(...at.map((k) => ({ cell: cells[k], digit, reason })));
-        }
-        fits = fits.filter((a) => at.every((k) => !has(cut, a[k])));
-        const ds = digits(mask & ~filled);
-        const where = cagePlace(n, other);
-        const spots = joinWords(at.map((k) => cellName(n, cells[k])));
-        hard.push(other.cells.length === 1
-          ? `${cellName(n, other.cells[0])} is a single-cell cage worth ${ds[0]}, so ${lineName(n, line)} has no ${ds[0]} left for ${spots}.`
-          : `${where[0].toUpperCase() + where.slice(1)} must use ${joinWords(ds)} in ${lineName(n, line)}, so ${joinWords(digits(cut))} can't go in ${spots}.`);
-      }
-    }
-  }
-  const hardFits = fits;
+  const facts = hardFacts(grid, values, index);
+  const hardFits = facts.fits;
   const hardCombos = distinctCombos(hardFits);
-  if (hardCombos.length && hardCombos.length < before.length)
-    hard.push(hardCombos.length === 1
-      ? `That leaves one combination: ${braces(hardCombos[0])}.`
-      : `That leaves ${hardCombos.length} of ${before.length} combinations.`);
+  const hard = hardLines(n, facts, allCombos, hardCombos);
 
   // Layer 3: pencil marks. Everything here is only as good as the notes.
+  const fromNotes: string[] = [];
+  let clash: string | null = null;
   let noteFits = hardFits;
   const narrow = (keep: (a: number[]) => boolean) => {
     const next = noteFits.filter(keep);
@@ -204,51 +174,59 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
     noteFits = next;
     return changed;
   };
-  for (const k of open) {
+  const limits = open.flatMap((k) => {
     const own = notes[cells[k]];
-    if (own && narrow((a) => has(own, a[k]))) fromNotes.push(`Your notes limit ${cellName(n, cells[k])} to ${braces(digits(own))}.`);
-  }
-  const claimed = new Map<Cell, number>(); // digits already ruled out here by a noted subset
-  if (open.length) {
-    const lines = [...new Set(open.flatMap((k) => linesOf(n, cells[k])))].sort((a, b) => a - b);
-    for (const line of lines) {
-      const at = open.filter((k) => linesOf(n, cells[k]).includes(line));
-      const others = lineCells(n, line).filter((c) => !cells.includes(c) && !values[c] && notes[c]).map((c) => [c, notes[c]] as const);
-      let spoken = 0;
-      for (let k = 1; k <= 4; k++) {
-        for (const s of nakedSubsets(others, k)) {
-          if ((s.mask & ~spoken) === 0) continue;
-          spoken |= s.mask;
-          at.forEach((i) => claimed.set(cells[i], (claimed.get(cells[i]) ?? 0) | s.mask));
-          const useful = digits(s.mask).filter((d) => at.some((i) => noteFits.some((a) => a[i] === d)));
-          if (!useful.length) continue;
-          narrow((a) => at.every((i) => !has(s.mask, a[i])));
-          const left = distinctCombos(noteFits);
-          const where = joinWords(at.map((i) => cellName(n, cells[i])));
-          const result = left.length === 1 ? `, leaving ${braces(left[0])} as the only valid combination` : '';
-          fromNotes.push(k === 1
-            ? `${cellName(n, s.cells[0])} is noted as ${useful[0]} alone, so ${lineName(n, line)} has no ${useful[0]} left for ${where}${result}.`
-            : `Because ${lineName(n, line)} has a ${braces(digits(s.mask))} pencil ${['', '', 'pair', 'triple', 'group of four'][k]} in ${joinWords(s.cells.map((c) => cellName(n, c)))}, combinations using ${joinWords(useful, 'or')} in ${where} are eliminated${result}.`);
-        }
+    return own && narrow((a) => has(own, a[k])) ? [`${cellName(n, cells[k])} ${braces(digits(own))}`] : [];
+  });
+  if (limits.length) fromNotes.push(`Notes limit ${limits.join(', ')}.`);
+  const lines = [...new Set(open.flatMap((k) => linesOf(n, cells[k])))].sort((a, b) => a - b);
+  for (const line of lines) {
+    const at = open.filter((k) => linesOf(n, cells[k]).includes(line));
+    // The whole line counts, this cage's own noted cells too.
+    const noted = lineCells(n, line).filter((c) => !values[c] && notes[c]).map((c) => [c, notes[c]] as const);
+    const over = overfull(noted);
+    if (over) clash ??= `${names(over.cells)} (${lineName(n, line)}) are noted with only ${braces(digits(over.mask))}: ${over.cells.length} cells can't share ${plural(count(over.mask), 'digit')}.`;
+    let spoken = 0;
+    for (let size = 1; size <= 4; size++) {
+      for (const s of nakedSubsets(noted, size)) {
+        if ((s.mask & ~spoken) === 0) continue;
+        spoken |= s.mask;
+        const hit = at.filter((k) => !s.cells.includes(cells[k]));
+        const useful = digits(s.mask).filter((d) => hit.some((k) => noteFits.some((a) => a[k] === d)));
+        if (!useful.length) continue;
+        narrow((a) => hit.every((k) => !has(s.mask, a[k])));
+        const left = distinctCombos(noteFits);
+        const group = size === 1 ? `Pencil single ${braces(digits(s.mask))}` : `Pencil ${['pair', 'triple', 'group of four'][size - 2]} ${braces(digits(s.mask))}`;
+        fromNotes.push(`${group} in ${names(s.cells)} (${lineName(n, line)}) eliminates ${joinWords(useful)} in ${names(hit.map((k) => cells[k]))}${left.length === 1 ? ` → only ${braces(left[0])} left` : ''}.`);
       }
     }
   }
+  // A digit that the notes leave no other place for on a line belongs here.
+  const masks = hardMasks(grid, values);
+  for (const line of lines) {
+    const row = lineCells(n, line);
+    for (let d = 1; d <= n && noteFits.length; d++) {
+      if (row.some((c) => values[c] === d)) continue;
+      const spots = row.filter((c) => {
+        const k = cells.indexOf(c);
+        return k < 0 ? has(masks[c], d) && (!notes[c] || has(notes[c], d)) : noteFits.some((a) => a[k] === d);
+      });
+      if (!spots.length) { clash ??= `By your notes, ${d} has no place left in ${lineName(n, line)}.`; continue; }
+      if (!spots.every((c) => cells.includes(c))) continue;
+      const at = spots.map((c) => cells.indexOf(c));
+      if (narrow((a) => at.some((k) => a[k] === d))) fromNotes.push(`By your notes, ${d} fits only in ${names(spots)} in ${lineName(n, line)}.`);
+    }
+  }
+  // Each noted cell on these lines must keep a digit of its own.
+  const rivals: Rival[] = [...new Set(open.flatMap((k) => peers(n, cells[k])))].filter((p) => !cells.includes(p) && !values[p] && notes[p])
+    .map((p) => ({ cell: p, mask: notes[p], at: open.filter((k) => aligned(n, p, cells[k])) }));
+  for (const r of rivals)
+    if (narrow((a) => taken(r, a) !== r.mask)) fromNotes.push(`${cellName(n, r.cell)} is noted ${braces(digits(r.mask))} and must keep a digit, so this cage can't use ${count(r.mask) === 1 ? digits(r.mask)[0] : `all of ${joinWords(digits(r.mask))}`} on its lines.`);
   const notesCombos = distinctCombos(noteFits);
 
-  // Layer 4: contention. A digit noted in a k-digit cell has a 1/k claim there.
-  const contention = (cell: Cell, d: number) =>
-    peers(n, cell).filter((p) => !cells.includes(p) && !values[p] && has(notes[p], d) && !has(claimed.get(cell) ?? 0, d));
-  const room = new Map<string, number>();
-  const roomFor = (cell: Cell, d: number) => {
-    const key = `${cell}:${d}`;
-    let w = room.get(key);
-    if (w === undefined) {
-      w = contention(cell, d).reduce((x, p) => x * (1 - 1 / Math.max(2, count(notes[p]))), 1);
-      room.set(key, w);
-    }
-    return w;
-  };
-  const weightOf = (a: number[]) => open.reduce((w, k) => w * roomFor(cells[k], a[k]), 1);
+  // Layer 4: contention. A noted cell holds each of its digits with equal chance, so an arrangement
+  // counts for the share of that cell's digits it leaves free.
+  const weightOf = (a: number[]) => rivals.reduce((w, r) => w * (1 - count(taken(r, a)) / count(r.mask)), 1);
   const weighed = noteFits.map((a) => ({ a, w: weightOf(a) }));
   const total = weighed.reduce((x, y) => x + y.w, 0);
   const uses = (a: number[], d: number) => open.some((k) => a[k] === d);
@@ -256,45 +234,42 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
     const digit = i + 1;
     const hits = hardFits.filter((a) => uses(a, digit)).length;
     const share = weighed.reduce((x, { a, w }) => (uses(a, digit) ? x + w : x), 0);
-    return { digit, hits, hard: hardFits.length ? hits / hardFits.length : 0, leaning: total ? share / total : 0 };
+    return { digit, hits, liveHits: noteFits.filter((a) => uses(a, digit)).length, hard: hardFits.length ? hits / hardFits.length : 0, leaning: total ? share / total : 0 };
   });
   const weights = new Map(weighed.map((x) => [x.a, x.w]));
   const fitList: Fit[] = hardFits.map((a) => ({ digits: a, live: weights.has(a), weight: weights.get(a) ?? 0 }));
-  const claims: Claim[] = open.flatMap((k) => digits(unionAt(noteFits, k)).flatMap((digit) =>
-    contention(cells[k], digit).map((rival) => ({ cell: cells[k], digit, rival, mask: notes[rival] }))));
   const cellOdds: CellOdds[] = cells.map((cell, k) => ({
     cell,
     placed: values[cell],
     hardMask: unionAt(hardFits, k),
-    odds: digits(unionAt(noteFits, k))
+    odds: total ? digits(unionAt(noteFits, k))
       .map((digit) => ({ digit, p: weighed.reduce((s, x) => (x.a[k] === digit ? s + x.w : s), 0) / total }))
-      .sort((x, y) => y.p - x.p),
+      .sort((x, y) => y.p - x.p) : [],
   }));
 
   const usesNotes = noteFits.length < hardFits.length || odds.some((o) => Math.abs(o.leaning - o.hard) > 0.0005);
+  const leans: string[] = [];
   for (const o of odds) {
-    const rivals = [...new Set(open.flatMap((k) => (noteFits.some((a) => a[k] === o.digit) ? contention(cells[k], o.digit) : [])))];
-    if (!rivals.length) continue;
-    const top = rivals.reduce((a, b) => (count(notes[b]) < count(notes[a]) ? b : a));
-    const was = noteFits.length ? noteFits.filter((a) => uses(a, o.digit)).length / noteFits.length : 0;
-    if (Math.abs(was - o.leaning) < 0.0005) continue;
-    leans.push(`${o.digit} is also noted in ${rivals.length === 1 ? cellName(n, top) : `${rivals.length} other cells on these lines`}. ${rivals.length === 1 ? 'That cell' : `The strongest, ${cellName(n, top)},`} is ${braces(digits(notes[top]))}, a ${percent(1 / Math.max(2, count(notes[top])))} claim. ${o.leaning < was
-      ? `With all notes counted, ${o.digit} falls from ${percent(was)} to ${percent(o.leaning)}.`
-      : `The other digits are contested more, so ${o.digit} still rises from ${percent(was)} to ${percent(o.leaning)}.`}`);
+    const against = rivals.filter((r) => has(r.mask, o.digit) && r.at.some((k) => noteFits.some((a) => a[k] === o.digit)));
+    const was = noteFits.length ? o.liveHits / noteFits.length : 0;
+    if (!against.length || Math.abs(was - o.leaning) < 0.0005) continue;
+    const top = against.reduce((a, b) => (count(b.mask) < count(a.mask) ? b : a));
+    const rest = against.length - 1;
+    leans.push(`${o.digit} (cage): ${percent(was)} → ${percent(o.leaning)}, contested by ${cellName(n, top.cell)} ${braces(digits(top.mask))}${rest ? ` and ${plural(rest, 'other cell')}` : ''}${o.leaning > was ? '. It rises because the other digits are contested more' : ''}.`);
   }
 
-  const out = { cage, allCombos, hardCombos, notesCombos, fits: fitList, claims, bars, odds, cells: cellOdds, hard, fromNotes, leans, usesNotes };
-  const say = (verdict: Verdict, headline: string, detail: string, moves: Analysis['moves'] = []): Analysis => ({ ...out, verdict, headline, detail, moves });
+  const out = { cage, facts, allCombos, hardCombos, notesCombos, fits: fitList, rivals, clash, odds, cells: cellOdds, hard, fromNotes, leans, usesNotes };
+  const say = (verdict: Verdict, headline: string, detail: string, moves: Analysis['moves'] = []): Analysis =>
+    ({ ...out, verdict, headline: `${label} cage (${plural(cells.length, 'cell')}): ${headline}`, detail, moves });
 
   // Verdict, strongest first.
   if (!hardFits.length) {
-    const full = !open.length;
     const alone = base.some((a) => a.every((d, k) => !values[cells[k]] || values[cells[k]] === d));
-    return say('broken', 'No combination fits', full || !alone
+    return say('broken', 'no combination fits', !open.length || !alone
       ? `The digits in this cage can't make ${label}. At least one of them is wrong.`
-      : `What is on the board leaves nothing for this ${label} cage. A digit placed here or on one of its rows and columns must be wrong.`);
+      : 'A digit placed here or on one of its rows and columns must be wrong.');
   }
-  if (!open.length) return say('solved', 'This cage is complete', `${braces(hardCombos[0])} makes ${label}. Check compares it with the solution.`);
+  if (!open.length) return say('solved', 'complete', `${braces(hardCombos[0])} makes ${label}. Check compares it with the solution.`);
 
   const forcedIn = (list: number[][]) =>
     open.flatMap((k) => (count(unionAt(list, k)) === 1 ? [{ cell: cells[k], digit: list[0][k] }] : []));
@@ -303,39 +278,39 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
 
   const forced = forcedIn(hardFits);
   if (forced.length) {
-    const more = noteFits.length ? forcedIn(noteFits).filter((m) => !forced.some((f) => f.cell === m.cell)) : [];
-    return say('forced', `Place ${moveText(forced)}`, `Hard math: no other digit fits there.${more.length ? ` If your notes are right, also ${moveText(more)}.` : ''}`, forced);
+    const more = noteFits.length && !clash ? forcedIn(noteFits).filter((m) => !forced.some((f) => f.cell === m.cell)) : [];
+    return say('forced', `place ${moveText(forced)}`, more.length ? `If your notes are right, also ${moveText(more)}.` : '', forced);
   }
   if (!noteFits.length)
-    return say('notes-clash', 'Your notes leave no combination', `Hard math still allows ${plural(hardCombos.length, 'combination')}, so a note in this cage or on its lines is missing a digit.`);
+    return say('notes-clash', 'your notes leave no combination', `Hard math still allows ${plural(hardCombos.length, 'combination')}, so a note in this cage or on its lines is missing a digit.`);
+  if (clash) return say('notes-clash', "some notes can't be right", clash);
   const forcedNotes = forcedIn(noteFits);
-  if (forcedNotes.length) return say('forced-notes', `Place ${moveText(forcedNotes)}`, 'This rests on your pencil marks, not on hard math alone.', forcedNotes);
-  const somewhere = (ds: number[]) => `The ${label} cage needs ${ds.length === 1 ? `a ${ds[0]} in one of` : `${joinWords(ds)} among`} its ${open.length} open cells`;
+  if (forcedNotes.length) return say('forced-notes', `place ${moveText(forcedNotes)}`, 'This rests on your pencil marks, not on hard math alone.', forcedNotes);
+  const unsettled = (ds: number[]) => (ds.length === 1 ? `where the ${ds[0]} goes isn't settled yet.` : `where ${joinWords(ds)} go isn't settled yet.`);
   const sure = surelyIn(hardFits);
-  if (sure.length) return say('digits', somewhere(sure), `That is certain for the cage as a whole, not for any one cell. Which of its ${open.length} open cells ${sure.length === 1 ? `holds the ${sure[0]}` : 'holds which digit'} isn't settled yet, so there is nothing to place.`);
+  if (sure.length) return say('digits', `needs ${joinWords(sure)}`, `Certain for the cage, not a specific cell: ${unsettled(sure)}`);
   const sureNotes = surelyIn(noteFits);
-  if (sureNotes.length) return say('digits-notes', somewhere(sureNotes), 'That follows from your pencil marks. It is about the cage, not any one cell: which cell holds which digit is still open.');
+  if (sureNotes.length) return say('digits-notes', `needs ${joinWords(sureNotes)}`, `By your pencil marks, for the cage and not a specific cell: ${unsettled(sureNotes)}`);
 
+  // Leaders are the digits above the last clear drop, so a strong digit isn't lost behind a weaker runner-up.
   const ranked = [...odds].sort((a, b) => b.leaning - a.leaning);
-  const leaders = ranked.filter((o) => o.leaning >= LEAN_SHARE);
-  const next = ranked[leaders.length]?.leaning ?? 0;
-  if (leaders.length && leaders[leaders.length - 1].leaning - next >= LEAN_GAP) {
-    const top = leaders[0];
-    const hits = leaders.map((o) => o.digit);
+  let lead = ranked.filter((o) => o.leaning >= LEAN_SHARE).length;
+  while (lead && ranked[lead - 1].leaning - (ranked[lead]?.leaning ?? 0) < LEAN_GAP) lead--;
+  if (lead) {
+    const leaders = ranked.slice(0, lead);
     const evidence = usesNotes
-      ? `${top.digit} stands at ${percent(top.leaning)} with your notes counted (${percent(top.hard)} on hard math).`
-      : `Out of ${hardFits.length} valid arrangements for this ${label} cage, ${top.digit} appears in ${top.hits} (${percent(top.hard)}).`;
-    return say('lean', `The ${label} cage leans toward ${joinWords(hits)}`, `${evidence} A lean isn't proof: placing it now is still a guess.`);
+      ? `With your notes, ${joinWords(leaders.map((o) => `${o.digit} stands at ${percent(o.leaning)} (${percent(o.hard)} on hard math)`))}.`
+      : `Out of ${hardFits.length} valid arrangements, ${joinWords(leaders.map((o) => `${o.digit} appears in ${o.hits} (${percent(o.hard)})`))}.`;
+    return say('lean', `leans toward ${joinWords(leaders.map((o) => o.digit))}`, `${evidence} A lean isn't proof: placing ${lead > 1 ? 'one' : 'it'} now is still a guess.`);
   }
 
+  // Send the player where there is most to find: a settled cell first, then the tightest cage.
+  const ways = waysLeft(grid, values);
+  const promise = (line: number) => Math.min(...lineCells(n, line).filter((c) => !values[c] && !cells.includes(c))
+    .map((c) => (count(masks[c]) === 1 ? 0 : ways[cages.findIndex((x) => x.cells.includes(c))] ?? Infinity)));
   const openIn = (line: number) => lineCells(n, line).filter((c) => !values[c] && !cells.includes(c)).length;
-  const best = (lines: number[]) => [...new Set(lines)].filter(openIn).sort((a, b) => openIn(a) - openIn(b) || a - b)[0];
-  const tryLines = [best(open.map((k) => linesOf(n, cells[k])[0])), best(open.map((k) => linesOf(n, cells[k])[1]))]
-    .filter((l) => l !== undefined).map((l) => lineName(n, l));
-  const left = notesCombos.length;
-  const orderOnly = left === 1;
-  const even = ranked.filter((o) => o.leaning > 0).every((o, _, xs) => Math.abs(o.leaning - xs[0].leaning) < 0.0005);
-  return say('guess', 'No justified move here', `${orderOnly
-    ? 'One combination remains, but nothing fixes where its digits go.'
-    : `There are ${left} ${even ? 'equally ' : ''}valid combinations remaining for this cage, and no digit stands clear of the rest.`} Placing one now would be a guess.${tryLines.length ? ` Try narrowing down ${joinWords(tryLines, 'or')} first.` : ''}`);
+  const best = (side: 0 | 1) => [...new Set(open.map((k) => linesOf(n, cells[k])[side]))].filter(openIn)
+    .map((line) => ({ line, ways: promise(line), open: openIn(line) })).sort((a, b) => a.ways - b.ways || a.open - b.open || a.line - b.line)[0];
+  const tryLines = [best(0), best(1)].filter(Boolean).sort((a, b) => a.ways - b.ways).map((x) => lineName(n, x.line));
+  return say('guess', 'no justified move', `${notesCombos.length} combinations remain with no clear favorite. Placing now would be a guess.${tryLines.length ? ` Try ${joinWords(tryLines, 'or')} first.` : ''}`);
 }

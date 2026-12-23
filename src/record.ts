@@ -1,6 +1,6 @@
-import { analyzeCage, liveNotes } from './coach/analyze';
+import { analyzeCage } from './coach/analyze';
 import { count, has } from './engine/bits';
-import { cellName, lineCells, linesOf } from './engine/lines';
+import { cellName } from './engine/lines';
 import { solveLogic, startMasks, type Technique } from './engine/logic';
 import type { Board, Cell, GridSize, Level, Puzzle } from './engine/types';
 
@@ -21,24 +21,25 @@ export interface Move {
   technique?: Technique;
 }
 
+/** Checks a stored move, so a damaged log can't break the record. */
+export const isMove = (m: Move | null, n: number): m is Move =>
+  !!m && typeof m === 'object' && Number.isFinite(m.at) && ['place', 'note', 'clear', 'undo', 'check', 'tip'].includes(m.kind)
+  && (m.cells === undefined ? m.kind !== 'place' : Array.isArray(m.cells) && m.cells.length > 0 && m.cells.every((c) => Number.isInteger(c) && c >= 0 && c < n * n))
+  && (m.digit === undefined ? m.kind !== 'place' : Number.isInteger(m.digit) && m.digit >= 1 && m.digit <= n);
+
 /** Judges a move from the board alone. It never looks at the solution. */
 export function gradeMove(puzzle: Puzzle, board: Board, cell: Cell, digit: number): Grade {
-  const { n } = puzzle;
   const values = board.values.with(cell, 0);
   const cage = puzzle.cages.find((c) => c.cells.includes(cell))!;
   const mine = analyzeCage(puzzle, { values, notes: board.notes }, cage.id).cells.find((c) => c.cell === cell)!;
   if (count(mine.hardMask) === 1 && has(mine.hardMask, digit)) return 'cage';
-  if (mine.odds.length === 1 && mine.odds[0].digit === digit) return 'notes';
-  const notes = liveNotes(n, { values, notes: board.notes });
-  const onlyPlace = linesOf(n, cell).some((l) => lineCells(n, l).every((c) =>
-    c === cell || (values[c] ? values[c] !== digit : (notes[c] !== 0 && !has(notes[c], digit))
-      || linesOf(n, c).some((x) => lineCells(n, x).some((p) => values[p] === digit)))));
-  return onlyPlace ? 'notes' : 'open';
+  return mine.odds.length === 1 && mine.odds[0].digit === digit ? 'notes' : 'open';
 }
 
 export const techniqueNames: Record<Technique, string> = {
   placed: 'Placed digit', cage: 'Cage combinations', 'hidden-single': 'Only place in a line', claim: 'Cage claims a line',
   pair: 'Pair', triple: 'Triple', 'hidden-pair': 'Hidden pair', 'line-claim': 'Line claims a cage',
+  quad: 'Group of four', 'hidden-triple': 'Hidden triple', 'x-wing': 'X-wing', total: 'Row or column total',
 };
 const order = Object.keys(techniqueNames) as Technique[];
 
@@ -107,9 +108,9 @@ const columns: [string, (r: GameRecord) => string | number][] = [
   ['Recorded from the start', (r) => (r.whole ? 'yes' : 'no')],
 ];
 
-/** A spreadsheet of finished games. The byte order mark makes Excel read × and − correctly. */
+/** A spreadsheet of finished games. Text that a spreadsheet would run as a formula gets a leading apostrophe. The byte order mark makes Excel read × and − correctly. */
 export function toCsv(records: GameRecord[]): string {
-  const quote = (v: string | number) => (typeof v === 'number' ? String(v) : `"${v.replaceAll('"', '""')}"`);
+  const quote = (v: string | number) => (typeof v === 'number' ? String(v) : `"${v.replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`);
   return `\uFEFF${[columns.map(([h]) => quote(h)), ...records.map((r) => columns.map(([, f]) => quote(f(r))))].map((r) => r.join(',')).join('\r\n')}\r\n`;
 }
 

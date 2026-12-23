@@ -4,7 +4,7 @@ import type { GridSize, Level } from '../engine/types';
 const levels: [Level, string, string][] = [
   ['easy', 'Easy', 'Cage combinations and single places'],
   ['medium', 'Medium', 'Adds cage claims and pencil pairs'],
-  ['hard', 'Hard', 'Adds triples, hidden pairs and line claims'],
+  ['hard', 'Hard', 'Adds bigger groups, line claims and row totals'],
 ];
 
 interface Props { open: boolean; n: GridSize; level: Level; replacing: boolean; /** No game yet: the dialog opens the visit. */ first?: boolean; usual: { n: GridSize; level: Level } | null; onClose: () => void; onStart: (n: GridSize, level: Level, makeUsual: boolean) => void }

@@ -22,7 +22,7 @@ describe('hard math', () => {
     const g = gridOf(9, ['×', 24, [1, 2], [2, 2]]); // {3,8} {4,6}
     const a = analyzeCage(g, boardOf(9, [[7, 2, 6]]), 0);
     expect(a.hardCombos).toEqual([[3, 8]]);
-    expect(says(a)).toContain('6 is already placed in Column 2');
+    expect(says(a)).toContain('Blocked by placed digits: 6 anywhere in this cage (Column 2).');
     expect(odds(a, 3).hard).toBe(1);
     expect(odds(a, 4).hard).toBe(0);
   });
@@ -30,8 +30,8 @@ describe('hard math', () => {
     const a = analyzeCage(gridOf(7, ['+', 7, [1, 1], [1, 2]]), boardOf(7), 0); // 16 25 34
     expect(odds(a, 1)).toMatchObject({ hits: 2, hard: 1 / 3 });
     expect(a.verdict).toBe('guess');
-    expect(says(a)).toMatch(/3 equally valid combinations/);
-    expect(a.detail).toMatch(/Try narrowing down Row \d or Column \d first/);
+    expect(says(a)).toMatch(/3 combinations remain with no clear favorite/);
+    expect(a.detail).toMatch(/Try (Row|Column) \d or (Row|Column) \d first/);
   });
   it('finds a cell that is forced', () => {
     const g = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
@@ -45,7 +45,7 @@ describe('hard math', () => {
     expect(a.verdict).toBe('broken'); // both combinations need a 1 or a 2
     const h = analyzeCage(gridOf(7, ['+', 7, [1, 1], [1, 2]], ['+', 3, [1, 5], [1, 6]]), boardOf(7), 0);
     expect(h.hardCombos).toEqual([[3, 4]]);
-    expect(says(h)).toContain("The 3+ cage at R1C5 must use 1 and 2 in Row 1, so 1 and 2 can't go in R1C1 and R1C2.");
+    expect(says(h)).toContain("The 3+ cage at R1C5 must use 1 and 2 in Row 1, so 1 and 2 are out of this cage.");
   });
   it('counts only the open cells once part of the cage is filled', () => {
     const g = gridOf(9, ['+', 15, [1, 1], [1, 2], [1, 3]]);
@@ -53,7 +53,7 @@ describe('hard math', () => {
     expect(a.hardCombos).toEqual([[1, 5, 9], [2, 4, 9]]);
     expect(a.verdict).toBe('guess');
     expect(odds(a, 9).hard).toBe(0);
-    expect(says(a)).toContain('9 is placed in this cage, which leaves 2 of 8 combinations.');
+    expect(says(a)).toContain('2 of 8 combinations survive hard math.\nAlready in this cage: 9.');
   });
   it('reports a finished cage and an impossible one', () => {
     const g = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
@@ -69,7 +69,7 @@ describe('pencil marks', () => {
     const six = gridOf(9, ['+', 10, [3, 1], [3, 2]], ['+', 12, [3, 5], [4, 5]], ['+', 12, [3, 8], [4, 8]]);
     const a = analyzeCage(six, boardOf(9, [], [[3, 5, [1, 3]], [3, 8, [1, 3]]]), 0); // 19 28 37 46
     expect(a.notesCombos).toEqual([[2, 8], [4, 6]]);
-    expect(says(a)).toContain('Row 3 has a {1, 3} pencil pair');
+    expect(says(a)).toContain('Pencil pair {1, 3} in R3C5 and R3C8 (Row 3) eliminates 1 and 3 in R3C1 and R3C2.');
     expect(a.hardCombos).toHaveLength(4); // hard math is untouched
   });
   it('marks a forced move from notes as conditional', () => {
@@ -84,8 +84,8 @@ describe('pencil marks', () => {
     expect(a.verdict).toBe('broken'); // 1 has nowhere to go: the coach must say so, not guess
     const b = analyzeCage(gridOf(9, ['×', 126, [1, 2], [2, 1], [2, 2], [2, 3]]), boardOf(9, [[2, 2, 6], [5, 2, 1], [5, 3, 1]], [[2, 3, [3]]]), 0);
     expect(b.verdict).toBe('forced');
-    expect(b.headline).toBe('Place 1 in R2C1');
-    expect(b.detail).toBe('Hard math: no other digit fits there. If your notes are right, also 7 in R1C2 and 3 in R2C3.');
+    expect(b.headline).toBe('126× cage (4 cells): place 1 in R2C1');
+    expect(b.detail).toBe('If your notes are right, also 7 in R1C2 and 3 in R2C3.');
   });
   it('says when notes leave nothing', () => {
     const a = analyzeCage(g, boardOf(9, [], [[3, 1, [9]]]), 0);
@@ -96,8 +96,7 @@ describe('pencil marks', () => {
     expect(odds(a, 2).hard).toBeCloseTo(1 / 3);
     expect(odds(a, 2).leaning).toBeCloseTo(0.2);
     expect(odds(a, 1).leaning).toBeCloseTo(0.4);
-    expect(says(a)).toContain('50%');
-    expect(says(a)).toContain('2 falls from 33.3% to 20%');
+    expect(says(a)).toContain('2 (cage): 33.3% → 20%, contested by R3C5 {2, 9}.');
     expect(a.verdict).toBe('guess');
   });
   it('with no notes anywhere, leaning odds equal hard odds', () => {
@@ -112,9 +111,9 @@ describe('verdicts', () => {
     const lean = analyzeCage(gridOf(9, ['×', 72, [1, 1], [1, 2], [1, 3]]), boardOf(9), 0); // 189 249 346
     expect(lean.hardCombos).toEqual([[1, 8, 9], [2, 4, 9], [3, 4, 6]]);
     expect(lean.verdict).toBe('lean');
-    expect(lean.headline).toBe('The 72× cage leans toward 4 and 9');
-    expect(says(lean)).toContain('Out of 18 valid arrangements for this 72× cage, 4 appears in 12 (66.7%).');
-    expect(says(lean)).toMatch(/still a guess/);
+    expect(lean.headline).toBe('72× cage (3 cells): leans toward 4 and 9');
+    expect(says(lean)).toContain('Out of 18 valid arrangements, 4 appears in 12 (66.7%) and 9 appears in 12 (66.7%).');
+    expect(says(lean)).toMatch(/placing one now is still a guess/);
   });
 });
 
@@ -126,11 +125,11 @@ describe('the bent 28× cage', () => {
   const a = analyzeCage(g, b, 0);
   const [r6c6, r6c7, r7c7] = g.cages[0].cells;
   it('answers for the selected cell, so each cell reads differently', () => {
-    expect(cellAnswer(7, a, r7c7)).toMatchObject({ tag: 'Not settled', headline: 'The R7C7 cell can be 2, 4 or 7' });
-    expect(cellAnswer(7, a, r6c6).headline).toBe('The R6C6 cell can be 1, 2, 4 or 7');
-    expect(cellAnswer(7, a, r6c7).headline).toBe('The R6C7 cell can be 1, 4 or 7');
-    expect(a.headline).toBe('The 28× cage needs a 7 in one of its 3 open cells');
-    expect(a.detail).toContain('for the cage as a whole');
+    expect(cellAnswer(7, a, r7c7)).toMatchObject({ tag: 'Not settled', headline: 'R7C7 (cell): 2, 4 or 7' });
+    expect(cellAnswer(7, a, r6c6).headline).toBe('R6C6 (cell): 1, 2, 4 or 7');
+    expect(cellAnswer(7, a, r6c7).headline).toBe('R6C7 (cell): 1, 4 or 7');
+    expect(a.headline).toBe('28× cage (3 cells): needs 7');
+    expect(a.detail).toBe("Certain for the cage, not a specific cell: where the 7 goes isn't settled yet.");
   });
   it('gives a digit the same odds in both panels', () => {
     const inCell = (c: number, d: number) => a.cells.find((x) => x.cell === c)!.odds.find((o) => o.digit === d)?.p ?? 0;
@@ -143,12 +142,12 @@ describe('the bent 28× cage', () => {
     for (const c of a.cells) for (const o of c.odds) {
       const w = explain(7, a, o.digit, c.cell);
       expect(w.answer).toBe(percent(o.p));
-      expect(w.lines.at(-1)).toContain(`= ${percent(o.p)}.`);
+      expect(w.lines[0].endsWith(w.weighted ? `= ${percent(o.p)}.` : `(${percent(o.p)}).`)).toBe(true);
     }
     for (const o of a.odds) expect(explain(7, a, o.digit).answer).toBe(percent(o.leaning));
     const why = explain(7, a, 2, r7c7);
-    expect(why.lines[0]).toContain('1 ÷ 5 = 20%');
-    expect(why.lines.join('\n')).toContain('R7C3 in Row 7 is noted {2, 5}, so 2 in R7C7 counts × 1/2.');
+    expect(why.lines[0]).toContain('Hard math: 1/5 (20%)');
+    expect(why.lines.join('\n')).toContain('×1/2 (R7C3 {2, 5})');
   });
 });
 
@@ -167,8 +166,9 @@ describe('why a digit is not on offer', () => {
     expect(whyNot(7, a, r3c5, 4)).toBe('No combination that makes 4− has a 4.');
     expect(whyNot(7, a, r3c5, 1)).toBeNull();
   });
-  it('lists the notes to cross off, the selected cell first', () => {
-    expect(wrongNotes(7, a, b.notes, r4c5).map((w) => [w.cell, w.digit])).toEqual([[r4c5, 2], [r3c5, 6]]);
+  it('lists the notes to cross off, telling a shared reason once', () => {
+    for (const from of [r4c5, r3c5]) expect(wrongNotes(7, a, b.notes, from)).toEqual([
+      { cell: r4c5, digit: 2, reason: two }, { cell: r3c5, digit: 6, reason: 'Needs 2 in R4C5 (ruled out above).' }]);
   });
 });
 
@@ -176,10 +176,10 @@ describe('cell answers', () => {
   const g = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
   const say = (b: ReturnType<typeof boardOf>) => cellAnswer(7, analyzeCage(g, b, 0), 0);
   it('separates proof from notes', () => {
-    expect(say(boardOf(7, [[5, 1, 5]]))).toMatchObject({ tone: 'sure', headline: 'The R1C1 cell is 7' });
-    expect(say(boardOf(7, [], [[1, 1, [7]]]))).toMatchObject({ tone: 'if', headline: 'The R1C1 cell is 7' });
+    expect(say(boardOf(7, [[5, 1, 5]]))).toMatchObject({ tone: 'sure', headline: 'R1C1 (cell): 7' });
+    expect(say(boardOf(7, [], [[1, 1, [7]]]))).toMatchObject({ tone: 'if', headline: 'R1C1 (cell): 7' });
     expect(say(boardOf(7, [], [[1, 1, [3]]])).tone).toBe('bad');
-    expect(say(boardOf(7, [[1, 1, 5]])).headline).toBe('The R1C1 cell holds 5');
+    expect(say(boardOf(7, [[1, 1, 5]])).headline).toBe('R1C1 (cell): 5');
   });
 });
 

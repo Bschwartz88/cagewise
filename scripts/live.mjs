@@ -1,8 +1,11 @@
 // Checks the published site: loads, makes a puzzle, opens the coach, reloads offline (Chrome). Run: node scripts/live.mjs
+// The address comes from CAGEWISE_URL, or from the GitHub remote of this copy.
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 process.env.PLAYWRIGHT_BROWSERS_PATH = fileURLToPath(new URL('../.browsers', import.meta.url));
 const { chromium, webkit, devices } = await import('@playwright/test');
-const url = 'https://bschwartz88.github.io/cagewise/';
+const [, owner, repo] = /github\.com[/:]([^/]+)\/(.+?)(?:\.git)?$/.exec(execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim()) ?? [];
+const url = process.env.CAGEWISE_URL ?? `https://${owner.toLowerCase()}.github.io/${repo}/`;
 const run = async (name, type, launch, options) => {
   const b = await type.launch(launch);
   const c = await b.newContext(options);

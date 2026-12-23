@@ -46,7 +46,7 @@ test('plays a whole puzzle from useful steps alone, then a wrong digit is caught
     if (await page.getByText('Solved. Every digit is right.').isVisible()) break;
     await page.getByRole('button', { name: 'Show a useful step' }).click();
     const text = (await page.locator('.step p').textContent())!;
-    const place = /place (\d)\.$/.exec(text);
+    const place = /place (\d) in R\dC\d\.$/.exec(text);
     if (place) { await page.keyboard.press(place[1]); continue; }
     // Otherwise carry the advice into the notes the way a player would, from the coach's own cells.
     const cells = await page.locator('.shape-cell').evaluateAll((els) => els.map((e) => ({ name: e.querySelector('.shape-name')!.textContent!, n: e.querySelectorAll('li').length })));
@@ -56,6 +56,7 @@ test('plays a whole puzzle from useful steps alone, then a wrong digit is caught
     await page.keyboard.press(String(p.solution[changed]));
   }
   await expect(page.getByText('Solved. Every digit is right.')).toBeVisible();
+  await cell(page, 0).click();
   await page.keyboard.press(String((p.solution[0] % 7) + 1));
   await page.getByRole('button', { name: 'Check' }).click();
   await expect(page.getByText('1 wrong digit, underlined on the board.')).toBeVisible();
@@ -98,7 +99,7 @@ test('hovering a percentage shows the working, and a click keeps it', async ({ p
   const first = page.locator('.shape-cell li button').first();
   const card = page.locator('.why');
   await first.hover();
-  await expect(card).toContainText('Hard math allows');
+  await expect(card).toContainText('Hard math:');
   await page.locator('.glossary').hover();
   await expect(card).toHaveCount(0);
   await first.click();
@@ -202,7 +203,7 @@ test('the coach explains notes that cannot be right', async ({ page }) => {
   await open(page, q, g, 'dark');
   const why = page.getByRole('region', { name: 'Why not' });
   await expect(why).toContainText("2 in R4C5. The 56× cage at R3C3 can only be {2, 4, 7}.");
-  await expect(why).toContainText("6 in R3C5. A 6 in R3C5 needs a 2 in R4C5, but R4C5 can't be 2.");
+  await expect(why).toContainText('6 in R3C5. Needs 2 in R4C5 (ruled out above).');
   await why.getByRole('button', { name: /Why can't R4C5 be/ }).click();
   await expect(why).toContainText('Row 4 already has a 3, at R4C6.');
   await expect(page.getByText('1 is somewhere in this cage 50% of the time, but in the R4C5 cell itself never.')).toBeVisible();
@@ -213,6 +214,27 @@ test('the coach explains notes that cannot be right', async ({ page }) => {
   await expect(page.getByText('0 of 49 placed')).toBeVisible();
   await page.keyboard.press('Control+z');
   await expect(cell(page, 26)).toHaveAccessibleName(/digit 3/);
+});
+
+test('the word help can be closed for good and brought back', async ({ page }) => {
+  await open(page, p);
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.locator('.glossary')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.coach')).toBeVisible();
+  await expect(page.locator('.glossary')).toHaveCount(0);
+  await page.getByRole('button', { name: 'What cell and cage mean' }).click();
+  await expect(page.locator('.glossary')).toBeVisible();
+});
+
+test('the page refuses to talk to other sites, and nothing of its own is blocked', async ({ page }) => {
+  const blocked: string[] = [];
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) blocked.push(m.text()); });
+  await open(page, p);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  expect(blocked).toEqual([]);
+  expect(await page.evaluate(() => fetch('https://example.invalid/').then(() => 'sent', () => 'refused'))).toBe('refused');
+  expect(blocked.join()).toMatch(/connect-src/);
 });
 
 test('is installable', async ({ page }) => {

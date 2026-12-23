@@ -35,4 +35,8 @@ dev-dist/
 .taste-skill/
 test-results/
 playwright-report/
+
+# The owner's own notes
+*feedback*.md
+*code-review*.md
 *.tsbuildinfo

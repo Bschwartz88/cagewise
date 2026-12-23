@@ -171,18 +171,19 @@ export default function App() {
     if (!game) return;
     const s = nextStep(game.puzzle, game);
     if (s.kind === 'done') return setStep({ text: 'The board is full. Check compares it with the solution.', cells: [], board: game.values });
-    if (s.kind === 'broken') return setStep({ text: 'The placed digits contradict each other, so no step is safe. Check marks the wrong ones.', cells: [], board: game.values });
+    if (s.kind === 'broken') return setStep({ text: 'At least one placed digit is wrong, so no step is safe. Check marks the wrong ones.', cells: [], board: game.values });
     dispatch({ type: 'tip', technique: s.technique, cell: s.place?.cell ?? s.because[0] });
     const { n } = game.puzzle;
     const off = s.crossOff.map((x) => `${joinWords(x.digits)} in ${cellName(n, x.cell)}`);
-    const place = s.place ? ` That settles ${cellName(n, s.place.cell)}: place ${s.place.digit}.`
+    const todo = s.place ? ` → place ${s.place.digit} in ${cellName(n, s.place.cell)}.`
       : off.length ? ` Cross off ${joinWords(off)}.` : ' That is worth adding to your notes.';
     dispatch({ type: 'select', cell: s.place?.cell ?? (s.cage ?? { cells: s.because }).cells[0] });
-    // A crossed-off note gets its full reason when hard math alone gives one.
-    const x = s.technique === 'cage' || s.technique === 'claim' ? s.crossOff[0] : undefined;
+    // A cage step only says what is left, so a crossed-off note gets its reason too. Other steps carry their own.
+    const x = s.technique === 'cage' && !s.place ? s.crossOff[0] : undefined;
     const home = x && game.puzzle.cages.find((c) => c.cells.includes(x.cell))!;
     const why = x && whyNot(n, analyzeCage(game.puzzle, game, home!.id), x.cell, x.digits[0]);
-    setStep({ text: `${s.text}${why ? ` Why not ${x!.digits[0]} in ${cellName(n, x!.cell)}? ${why}` : ''}${place}`, cells: [...s.because, ...s.crossOff.map((x) => x.cell), ...(s.place ? [s.place.cell] : [])], board: game.values });
+    const text = s.place ? s.text.replace(/\.$/, '') : `${s.text}${why ? ` Why not ${x!.digits[0]} in ${cellName(n, x!.cell)}? ${why}` : ''}`;
+    setStep({ text: `${text}${todo}`, cells: [...s.because, ...s.crossOff.map((x) => x.cell), ...(s.place ? [s.place.cell] : [])], board: game.values });
   };
 
   if (!game || !analysis) return <main className="boot"><Mark size={36} /><h1>Cagewise</h1><p role="status">{making}</p>
@@ -200,7 +201,7 @@ export default function App() {
     : bad.cages.size ? 'A full cage misses its target.'
     : game.extra.length ? `${game.extra.length + 1} cells selected. Digits go in as notes.`
     : `${filled} of ${puzzle.n ** 2} placed`);
-  const coach = <Coach key={analysis.cage.id} n={puzzle.n} a={analysis} cell={game.selected} notes={game.notes} step={live?.text ?? null} onStep={showStep} onStepDone={() => setStep(null)} />;
+  const coach = <Coach key={analysis.cage.id} n={puzzle.n} a={analysis} cell={game.selected} notes={game.notes} glossary={prefs.glossary} onGlossary={(glossary) => setPrefs({ glossary })} step={live?.text ?? null} onStep={showStep} onStepDone={() => setStep(null)} />;
   const marks = Array.from({ length: puzzle.n }, (_, i) => i);
   const at = [Math.floor(game.selected / puzzle.n), game.selected % puzzle.n];
 

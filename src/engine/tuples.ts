@@ -19,12 +19,23 @@ export function satisfies(ds: readonly number[], op: Op, target: number): boolea
   }
 }
 
+/** The largest cage the app takes. The number of ways to fill one grows very fast with its size. */
+export const MAX_CAGE = 6;
+const CACHE_LIMIT = 5000;
+/** Caches forget their oldest entry when full, so imported puzzles can't grow them without end. */
+function remember<T>(cache: Map<string, T>, key: string, value: T): T {
+  if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+  cache.set(key, value);
+  return value;
+}
+
 const comboCache = new Map<string, number[][]>();
 /** Digit sets (sorted, repeats allowed) that meet the target, ignoring the cage's shape. */
 export function baseCombos(n: number, size: number, op: Op, target: number): number[][] {
   const key = `${n}|${size}|${op}|${target}`;
   const hit = comboCache.get(key);
   if (hit) return hit;
+  if (!(size >= 1 && size <= MAX_CAGE)) throw new RangeError(`A cage has 1 to ${MAX_CAGE} cells, not ${size}.`);
   let sets: number[][] = [[]];
   for (let i = 0; i < size; i++) {
     sets = sets.flatMap((s) => {
@@ -32,9 +43,7 @@ export function baseCombos(n: number, size: number, op: Op, target: number): num
       return Array.from({ length: n - from + 1 }, (_, k) => [...s, from + k]);
     });
   }
-  const out = sets.filter((s) => satisfies(s, op, target));
-  comboCache.set(key, out);
-  return out;
+  return remember(comboCache, key, sets.filter((s) => satisfies(s, op, target)));
 }
 
 function orderings(sorted: number[]): number[][] {
@@ -52,6 +61,7 @@ const arrangementCache = new Map<string, number[][]>();
 /** Every way to write the cage's digits, in the order of `cage.cells`, with no repeat along a line. */
 export function arrangements(n: number, cage: Pick<Cage, 'cells' | 'op' | 'target'>): number[][] {
   const { cells, op, target } = cage;
+  if (!cells.length) throw new RangeError('A cage needs at least one cell.');
   const r0 = rowOf(n, cells[0]);
   const c0 = colOf(n, cells[0]);
   const shape = cells.map((c: Cell) => `${rowOf(n, c) - r0},${colOf(n, c) - c0}`).join(';');
@@ -64,8 +74,7 @@ export function arrangements(n: number, cage: Pick<Cage, 'cells' | 'op' | 'targe
   const out = baseCombos(n, cells.length, op, target)
     .flatMap(orderings)
     .filter((a) => clashes.every(([i, j]) => a[i] !== a[j]));
-  arrangementCache.set(key, out);
-  return out;
+  return remember(arrangementCache, key, out);
 }
 
 export const comboKey = (ds: readonly number[]) => [...ds].sort((a, b) => a - b).join('');

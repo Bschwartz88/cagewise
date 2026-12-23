@@ -48,6 +48,16 @@ test('drawer opens by button and double tap, keeps the cage in view and the boar
   await expect(sheet).toBeVisible();
 });
 
+test('nothing in the coach runs off the side', async ({ page }) => {
+  for (const big of [p.cages.reduce((a, b) => (b.target > a.target ? b : a)), p.cages.find((c) => c.cells.length === 1) ?? p.cages[0]]) {
+    await open(page, p, { ...midGame(p), selected: big.cells[0] });
+    await page.getByRole('button', { name: 'Analyze cage' }).tap();
+    await page.waitForTimeout(400);
+    expect(await page.locator('.coach').evaluate((e) => [...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.className))).toEqual([]);
+    await page.evaluate(() => sessionStorage.clear());
+  }
+});
+
 test('the page itself never scrolls', async ({ page }) => {
   await open(page, p);
   expect(await page.evaluate(() => { scrollTo(0, 300); return [scrollY, document.documentElement.scrollHeight <= innerHeight]; })).toEqual([0, true]);

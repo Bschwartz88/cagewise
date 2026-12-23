@@ -8,7 +8,8 @@ import type { Cell } from '../engine/types';
 import { percent, type Analysis } from '../coach/analyze';
 import { cellAnswer } from '../coach/cell';
 import { whyNot, wrongNotes } from '../coach/cannot';
-import { explain } from '../coach/why';
+import { explain, unevenly, weightText } from '../coach/why';
+import { Icon } from './Icons';
 
 /** Which percentage is being explained; no cell means the cage as a whole. */
 interface Ask { digit: number; cell?: Cell }
@@ -42,7 +43,7 @@ function WhyCard({ n, a, on, pinned, onClose }: { n: number; a: Analysis; on: As
           {w.rows.slice(0, ROW_CAP).map((r) => (
             <tr key={r.digits.join('')} className={`${r.hit ? 'hit' : ''} ${r.live ? '' : 'out'}`}>
               {r.digits.map((d, k) => <td key={k} className={d === on.ask.digit && (on.ask.cell === undefined ? !a.cells[k].placed : on.ask.cell === a.cage.cells[k]) ? 'here' : ''}>{d}</td>)}
-              <td className="count">{!r.live ? 'out by notes' : w.weighted ? r.weight.toFixed(2) : ''}</td>
+              <td className="count">{!r.live ? 'out by notes' : w.weighted ? weightText(r.weight) : ''}</td>
             </tr>
           ))}
         </tbody>
@@ -66,7 +67,7 @@ function Shape({ n, a, cell, bind }: { n: number; a: Analysis; cell: Cell; bind:
             {x.placed ? <span className="shape-placed">{x.placed}</span> : x.odds.length ? (
               <ul>
                 {x.odds.slice(0, cap).map((o) => (
-                  <li key={o.digit}><button type="button" aria-label={`${o.digit} in ${cellName(n, x.cell)}: ${percent(o.p)}. Show why`} {...bind({ digit: o.digit, cell: x.cell })}><b>{o.digit}</b><span>{percent(Math.round(o.p * 100) / 100)}</span></button></li>
+                  <li key={o.digit}><button type="button" aria-label={`${o.digit} in ${cellName(n, x.cell)}: ${percent(o.p)}. Show why`} {...bind({ digit: o.digit, cell: x.cell })}><b>{o.digit}</b><span>{percent(o.p)}</span></button></li>
                 ))}
                 {x.odds.length > cap && <li className="more">+{x.odds.length - cap} more</li>}
               </ul>
@@ -120,9 +121,9 @@ function WhyNot({ n, a, cell, notes }: { n: number; a: Analysis; cell: Cell; not
 
 const COMBO_CAP = 24;
 
-interface CoachProps { n: number; a: Analysis; cell: Cell; notes: readonly number[]; step: string | null; onStep: () => void; onStepDone: () => void }
+interface CoachProps { n: number; a: Analysis; cell: Cell; notes: readonly number[]; /** Whether the words cell and cage are explained. */ glossary: boolean; onGlossary: (on: boolean) => void; step: string | null; onStep: () => void; onStepDone: () => void }
 
-export function Coach({ n, a, cell, notes, step, onStep, onStepDone }: CoachProps) {
+export function Coach({ n, a, cell, notes, glossary, onGlossary, step, onStep, onStepDone }: CoachProps) {
   const [pin, setPin] = useState<Asking | null>(null);
   const [hover, setHover] = useState<Asking | null>(null);
   const same = (x: Ask | undefined, y: Ask) => x?.digit === y.digit && x.cell === y.cell;
@@ -150,6 +151,8 @@ export function Coach({ n, a, cell, notes, step, onStep, onStepDone }: CoachProp
   const k = a.cage.cells.length;
   const openCells = a.cells.filter((c) => !c.placed).length;
   const cage = `${cageLabel(a.cage)} cage`;
+  const counted = a.usesNotes && a.notesCombos.length > 0;
+  const ways = counted ? a.fits.filter((f) => f.live).length : a.fits.length;
   // The digit whose two percentages differ most shows best what each panel measures.
   const own = a.cells.find((c) => c.cell === cell)!;
   const gap = (own.placed ? [] : a.odds)
@@ -159,10 +162,16 @@ export function Coach({ n, a, cell, notes, step, onStep, onStepDone }: CoachProp
   return (
     <div className="coach">
       <header className="coach-head">
-        <h2>{cellName(n, cell)} <span>in the {cage}{k > 1 ? `, ${k} cells` : ''}</span></h2>
+        <h2>{cellName(n, cell)} <span>in the {cage}</span></h2>
+        <button type="button" className="icon-btn" aria-expanded={glossary} aria-label="What cell and cage mean" title="What cell and cage mean" onClick={() => onGlossary(!glossary)}><Icon name="help" /></button>
         <button type="button" className="btn" onClick={onStep}>Show a useful step</button>
       </header>
-      <p className="glossary">A <b>cell</b> is one square. A <b>cage</b> is the outlined group of cells that shares one target, here {cageLabel(a.cage)}.</p>
+      {glossary && (
+        <p className="glossary">A <b>cell</b> is one square. A <b>cage</b> is the outlined group of cells that shares one target, here {cageLabel(a.cage)}.
+          {gap && <> For example, {gap.digit} is somewhere in this cage {percent(gap.whole)} of the time, but in the {cellName(n, cell)} cell itself {gap.own ? `only ${percent(gap.own)}` : 'never'}.</>}
+          {' '}<button type="button" className="link" onClick={() => onGlossary(false)}>Got it</button>
+        </p>
+      )}
 
       {step && (
         <div className="step" role="status">
@@ -172,16 +181,14 @@ export function Coach({ n, a, cell, notes, step, onStep, onStepDone }: CoachProp
       )}
 
       <section className={`verdict tone-${mine.tone}`} aria-live="polite" aria-label="This cell">
-        <p className="about">This cell, {cellName(n, cell)} <span className="tag">{mine.tag}</span></p>
-        <p className="headline">{mine.headline}</p>
+        <p className="headline">{mine.headline} <span className="tag">{mine.tag}</span></p>
         <p>{mine.detail}</p>
       </section>
 
       {k > 1 && (
         <section className={`verdict tone-${tone}`} aria-live="polite" aria-label="The whole cage" data-verdict={a.verdict}>
-          <p className="about">The whole {cage}, {k === 2 ? 'both' : `all ${k}`} cells <span className="tag">{word}</span></p>
-          <p className="headline">{a.headline}</p>
-          <p>{a.detail}</p>
+          <p className="headline">{a.headline} <span className="tag">{word}</span></p>
+          {a.detail && <p>{a.detail}</p>}
         </section>
       )}
 
@@ -191,23 +198,21 @@ export function Coach({ n, a, cell, notes, step, onStep, onStepDone }: CoachProp
         <section>
           <div className="row-head">
             <h3>Odds for the whole cage</h3>
-            {a.usesNotes && a.notesCombos.length > 0 && <p className="key"><span><i className="k-hard" />Hard math</span><span><i className="k-notes" />With your notes</span></p>}
+            {counted && <p className="key"><span><i className="k-hard" />Hard math</span><span><i className="k-notes" />With your notes</span></p>}
           </div>
-          <p className="hint-line">The chance that a digit is in any of the cage's open cells.{gap && <> For example, {gap.digit} is somewhere in this cage {percent(gap.whole)} of the time, but in the {cellName(n, cell)} cell itself {gap.own ? `only ${percent(Math.round(gap.own * 100) / 100)}` : 'never'}.</>}</p>
-          <p className="note hint-line">Share of the {a.fits.length} possible arrangement{a.fits.length === 1 ? '' : 's'} that use each digit. Point at a number to see why, or click to keep it open.</p>
+          <p className="note hint-line">Chance a digit appears anywhere in this cage ({ways} arrangement{ways === 1 ? '' : 's'}{counted && unevenly(a.fits) ? ', weighted by nearby notes' : ''}). Hover or tap a row for the math.</p>
           <ol className="odds">
             {a.odds.map((o) => {
-              const notes = a.usesNotes && a.notesCombos.length > 0;
-              const p = notes ? o.leaning : o.hard;
+              const p = counted ? o.leaning : o.hard;
               return (
                 <li key={o.digit} className={`${o.hard === 0 ? 'zero' : ''} ${focus === o.digit ? 'on' : ''}`}>
-                  <button type="button" aria-pressed={focus === o.digit} {...bind({ digit: o.digit })} aria-label={`Digit ${o.digit}: ${percent(p)}${notes ? `, ${percent(o.hard)} on hard math` : ''}. Show why`}>
+                  <button type="button" aria-pressed={focus === o.digit} {...bind({ digit: o.digit })} aria-label={`Digit ${o.digit}: ${percent(p)}${counted ? `, ${percent(o.hard)} on hard math` : ''}. Show why`}>
                     <b>{o.digit}</b>
                     <span className="track">
                       <span className="fill" style={{ width: `${p * 100}%` }} />
-                      {notes && o.hard > 0 && <span className="tick" style={{ left: `${o.hard * 100}%` }} />}
+                      {counted && o.hard > 0 && <span className="tick" style={{ left: `${o.hard * 100}%` }} />}
                     </span>
-                    <span className="hits">{o.hits} of {a.fits.length}</span>
+                    <span className="hits">{counted ? o.liveHits : o.hits} of {ways}</span>
                     <span className="pct">{percent(p)}</span>
                   </button>
                 </li>
@@ -236,7 +241,7 @@ export function Coach({ n, a, cell, notes, step, onStep, onStepDone }: CoachProp
         </section>
       )}
 
-      <Lines title="Hard math" items={a.hard} />
+      {k > 1 && <Lines title="Hard math" items={a.hard} />}
       <Lines title="From your notes" items={a.fromNotes} />
       <Lines title="Pencil-mark odds" items={a.leans} />
       {asked && canAsk && <WhyCard n={n} a={a} on={asked} pinned={!hover && !!pin} onClose={() => setPin(null)} />}

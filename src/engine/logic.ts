@@ -1,5 +1,6 @@
 import { bit, count, digits, fullMask, has } from './bits';
 import { cageLabel, cellName, colOf, lineCells, lineName, linesOf, peers, rowOf } from './lines';
+import { totals, totalText } from './totals';
 import { arrangements } from './tuples';
 import type { Cage, Cell, Grid } from './types';
 
@@ -7,7 +8,7 @@ import type { Cage, Cell, Grid } from './types';
  * Solves by proof only: every step removes digits that cannot be right. There is no guessing and no
  * search, so when it finishes a grid, that grid has exactly one solution.
  */
-export type Technique = 'placed' | 'cage' | 'hidden-single' | 'claim' | 'pair' | 'triple' | 'hidden-pair' | 'line-claim';
+export type Technique = 'placed' | 'cage' | 'hidden-single' | 'claim' | 'pair' | 'triple' | 'hidden-pair' | 'line-claim' | 'quad' | 'hidden-triple' | 'x-wing' | 'total';
 export type Tier = 1 | 2 | 3;
 
 export interface Step {
@@ -30,12 +31,12 @@ const list = (ds: number[]) => `{${ds.join(', ')}}`;
 export const joinWords = (xs: (string | number)[], word = 'and') =>
   xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs[xs.length - 1]}`;
 
+export const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 export function cagePlace(n: number, cage: Cage): string {
   const r = rowOf(n, cage.cells[0]);
   const c = colOf(n, cage.cells[0]);
   return `the ${cageLabel(cage)} cage at R${r + 1}C${c + 1}`;
 }
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function startMasks(n: number, values: readonly number[]): number[] {
   return values.map((v) => (v ? bit(v) : fullMask(n)));
@@ -89,7 +90,7 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
       const keep = cells.map((_, k) => fits.reduce((m, a) => m | bit(a[k]), 0));
       const cuts = cells.map((c, k): [Cell, number] => [c, ~keep[k]]);
       const done = apply('cage', cells, cuts, () => {
-        if (cells.length === 1) return `${cap(cagePlace(n, cage))} is a single cell, so it is ${cage.target}.`;
+        if (cells.length === 1) return `${capital(cagePlace(n, cage))} is a single cell, so it is ${cage.target}.`;
         const parts = cells.map((c, k) => `${cellName(n, c)} ${list(digits(keep[k]))}`);
         return `The combinations that still fit ${cagePlace(n, cage)} allow only ${joinWords(parts)}.`;
       }, cage);
@@ -134,7 +135,7 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
       let any = false;
       for (const s of nakedSubsets(cells.map((c) => [c, masks[c]]), size)) {
         const cuts = cells.filter((c) => !s.cells.includes(c)).map((c): [Cell, number] => [c, s.mask]);
-        any = apply(size === 2 ? 'pair' : 'triple', s.cells, cuts, () => `${joinWords(s.cells.map((c) => cellName(n, c)))} hold only ${list(digits(s.mask))} between them, so the rest of ${lineName(n, line)} can't use those digits.`) || any;
+        any = apply(size === 2 ? 'pair' : size === 3 ? 'triple' : 'quad', s.cells, cuts, () => `${joinWords(s.cells.map((c) => cellName(n, c)))} hold only ${list(digits(s.mask))} between them, so the rest of ${lineName(n, line)} can't use those digits.`) || any;
       }
       return any;
     });
@@ -153,6 +154,52 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
       return any;
     });
 
+  const hiddenTriple = () =>
+    eachLine((line, cells) => {
+      let any = false;
+      const spots = Array.from({ length: n + 1 }, (_, d) => cells.reduce((m, c, i) => (d && has(masks[c], d) ? m | bit(i) : m), 0));
+      const free = spots.flatMap((s, d) => (count(s) > 1 && count(s) <= 3 ? [d] : []));
+      free.forEach((a, i) => free.slice(i + 1).forEach((b, j) => free.slice(i + j + 2).forEach((c) => {
+        const at = spots[a] | spots[b] | spots[c];
+        if (contradiction || count(at) !== 3) return;
+        const three = cells.filter((_, k) => has(at, k));
+        any = apply('hidden-triple', three, three.map((x): [Cell, number] => [x, ~(bit(a) | bit(b) | bit(c))]), () => `In ${lineName(n, line)}, ${a}, ${b} and ${c} fit only in ${joinWords(three.map((x) => cellName(n, x)))}, so those cells hold nothing else.`) || any;
+      })));
+      return any;
+    });
+
+  const xWing = () => {
+    let any = false;
+    for (const side of [0, n])
+      for (let d = 1; d <= n; d++) {
+        const pairs = Array.from({ length: n }, (_, i) => side + i)
+          .map((line) => ({ line, at: lineCells(n, line).flatMap((c, i) => (has(masks[c], d) ? [i] : [])) }))
+          .filter((x) => x.at.length === 2);
+        pairs.forEach((p, i) => pairs.slice(i + 1).forEach((q) => {
+          if (contradiction || p.at[0] !== q.at[0] || p.at[1] !== q.at[1]) return;
+          const corners = [p, q].flatMap((x) => p.at.map((k) => lineCells(n, x.line)[k]));
+          const across = p.at.map((k) => n - side + k);
+          const cuts = across.flatMap((l) => lineCells(n, l)).filter((c) => !corners.includes(c)).map((c): [Cell, number] => [c, bit(d)]);
+          const names = joinWords(across.map((l) => lineName(n, l)));
+          any = apply('x-wing', corners, cuts, () => `In ${lineName(n, p.line)} and ${lineName(n, q.line)}, ${d} fits only in ${names}, so no other cell in ${names} can be ${d}.`) || any;
+        }));
+      }
+    return any;
+  };
+
+  const total = () => {
+    for (const t of totals(n, cages, options, masks)) {
+      const cuts: [Cell, number][] = [];
+      for (const p of t.parts) {
+        options[p.cage] = options[p.cage].filter(p.keep);
+        cages[p.cage].cells.forEach((c, k) => cuts.push([c, ~options[p.cage].reduce((m, a) => m | bit(a[k]), 0)]));
+      }
+      // One at a time: whatever it settles is easier to follow up with the simpler techniques.
+      if (apply('total', t.cells, cuts, () => totalText(n, t), t.parts.length === 1 ? cages[t.parts[0].cage] : undefined)) return true;
+    }
+    return false;
+  };
+
   const lineClaim = () => {
     let any = false;
     const home = new Map<Cell, number>();
@@ -161,9 +208,10 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
       const cells = lineCells(n, line);
       for (let d = 1; d <= n && !contradiction; d++) {
         const spots = cells.filter((c) => has(masks[c], d));
-        const owners = new Set(spots.map((c) => home.get(c)!));
-        if (spots.length < 2 || owners.size !== 1) continue;
-        const i = [...owners][0];
+        const owners = new Set(spots.map((c) => home.get(c)));
+        const [i] = owners;
+        // A cell without a cage (a grid still being entered) has no owner to claim for.
+        if (spots.length < 2 || owners.size !== 1 || i === undefined) continue;
         const cage = cages[i];
         const at = spots.map((c) => cage.cells.indexOf(c));
         const fits = options[i].filter((a) => at.some((k) => a[k] === d));
@@ -178,7 +226,7 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
 
   const ladder: (() => boolean)[] = [placed, cageFilter, hiddenSingle];
   if (tier >= 2) ladder.push(claim, () => naked(2));
-  if (tier >= 3) ladder.push(() => naked(3), hiddenPair, lineClaim);
+  if (tier >= 3) ladder.push(() => naked(3), hiddenPair, lineClaim, () => naked(4), hiddenTriple, xWing, total);
   for (let i = 0; i < ladder.length && !contradiction; ) i = ladder[i]() ? 0 : i + 1;
 
   return { solved: !contradiction && masks.every((m) => count(m) === 1), contradiction, masks, steps };

@@ -1,7 +1,8 @@
-import { count, digits, fullMask, only } from '../engine/bits';
+import { bit, count, digits, fullMask, only } from '../engine/bits';
 import { cageLabel } from '../engine/lines';
-import { solveLogic, startMasks, type Technique } from '../engine/logic';
+import { solveLogic, startMasks, type Step, type Technique } from '../engine/logic';
 import { liveNotes } from './analyze';
+import { placement } from './facts';
 import type { Board, Cage, Cell, Grid } from '../engine/types';
 
 export type Next =
@@ -10,8 +11,9 @@ export type Next =
   | { kind: 'broken' };
 
 /**
- * The first proof the player hasn't used yet. It starts from the placed digits only, so a wrong
- * note can't mislead it, and skips anything the notes already show.
+ * The most useful proof the player hasn't used yet: a digit to place if one follows from the board as it
+ * stands, else the next deduction. It starts from the placed digits only, so a wrong note can't mislead
+ * it, and skips anything the notes already show.
  */
 export function nextStep(grid: Grid, board: Board): Next {
   if (board.values.every(Boolean)) return { kind: 'done' };
@@ -21,8 +23,24 @@ export function nextStep(grid: Grid, board: Board): Next {
   const cages = [...grid.cages].sort((a, b) => a.cells.length - b.cells.length || cageLabel(a).localeCompare(cageLabel(b)));
   const { steps, contradiction } = solveLogic({ n, cages }, startMasks(n, board.values), 3, true);
   if (contradiction) return { kind: 'broken' };
+  const crossOff = (removed: Step['removed']) => removed
+    .map((r) => ({ cell: r.cell, digits: digits(notes[r.cell] & r.mask) }))
+    .filter((x) => x.digits.length);
+
+  const now = placement(grid, board.values);
+  if (now) {
+    const removed = [{ cell: now.cell, mask: fullMask(n) & ~bit(now.digit) }];
+    return { kind: 'step', technique: now.technique, text: now.text, crossOff: crossOff(removed), because: now.because, cage: now.cage, removed, place: { cell: now.cell, digit: now.digit } };
+  }
+
   const masks = startMasks(n, board.values);
+  // The first look at each cage rests on the board alone, so those steps can be told in any order.
+  // Of these the one that leaves the least open teaches the most.
+  let tightest: { step: Step; open: number } | null = null;
+  let started = false;
   for (const s of steps) {
+    if (s.technique === 'cage') started = true;
+    else if (started && tightest) break;
     let place: { cell: Cell; digit: number } | undefined;
     for (const r of s.removed) {
       masks[r.cell] &= ~r.mask;
@@ -34,10 +52,15 @@ export function nextStep(grid: Grid, board: Board): Next {
       if (!noted) return s.technique !== 'placed';
       return (noted & r.mask & fullMask(n)) !== 0;
     });
-    const crossOff = s.removed
-      .map((r) => ({ cell: r.cell, digits: digits(notes[r.cell] & r.mask) }))
-      .filter((x) => x.digits.length);
-    if (place || fresh) return { kind: 'step', technique: s.technique, text: s.text, crossOff, because: s.because, cage: s.cage, removed: s.removed, place };
+    if (!place && !fresh) continue;
+    if (!place && s.technique === 'cage') {
+      const open = s.cage!.cells.reduce((x, c) => x + count(masks[c]), 0) / s.cage!.cells.length;
+      if (!tightest || open < tightest.open) tightest = { step: s, open };
+      continue;
+    }
+    return { kind: 'step', technique: s.technique, text: s.text, crossOff: crossOff(s.removed), because: s.because, cage: s.cage, removed: s.removed, place };
   }
-  return { kind: 'broken' };
+  if (!tightest) return { kind: 'broken' };
+  const s = tightest.step;
+  return { kind: 'step', technique: s.technique, text: s.text, crossOff: crossOff(s.removed), because: s.because, cage: s.cage, removed: s.removed };
 }

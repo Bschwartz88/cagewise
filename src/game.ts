@@ -1,8 +1,8 @@
-import { gradeMove, type Move } from './record';
+import { gradeMove, isMove, type Move } from './record';
 import { bit, fullMask, has } from './engine/bits';
 import type { Technique } from './engine/logic';
 import { lineCells, peers } from './engine/lines';
-import { satisfies } from './engine/tuples';
+import { MAX_CAGE, satisfies } from './engine/tuples';
 import type { Board, Cell, Puzzle } from './engine/types';
 
 export interface Game extends Board {
@@ -158,16 +158,50 @@ export function save(g: Game) {
     // Storage can be full or blocked; the game still plays.
   }
 }
+const isDigits = (x: unknown, size: number, low: number, high: number): x is number[] =>
+  Array.isArray(x) && x.length === size && x.every((v) => Number.isInteger(v) && v >= low && v <= high);
+const isBoard = (b: Board, n: number) =>
+  isDigits(b.values, n * n, 0, n) && isDigits(b.notes, n * n, 0, fullMask(n)) && b.notes.every((m) => (m & ~fullMask(n)) === 0);
+
+/** Checks a puzzle's shape: every cell in exactly one cage, and cages numbered as the board expects. */
+export function isPuzzle(p: Puzzle): boolean {
+  if (![7, 8, 9].includes(p.n) || !['easy', 'medium', 'hard'].includes(p.level) || typeof p.id !== 'string' || !isDigits(p.solution, p.n ** 2, 1, p.n)) return false;
+  const size = p.n ** 2;
+  const cells = p.cages.flatMap((c) => c.cells);
+  return cells.length === size && new Set(cells).size === size && cells.every((c) => Number.isInteger(c) && c >= 0 && c < size)
+    && p.cages.every((c, i) => c.id === i && c.cells.length >= 1 && c.cells.length <= MAX_CAGE && ['+', '-', '×', '÷', '='].includes(c.op) && Number.isInteger(c.target) && c.target > 0);
+}
+
+/**
+ * Rebuilds a game from storage, or null when it can't be trusted. Any site on the same web address can
+ * write to this storage, so nothing unchecked is passed on.
+ */
+export function restore(text: string | null): Game | null {
+  try {
+    const g = JSON.parse(text ?? 'null') as Game | null;
+    if (!g || !isPuzzle(g.puzzle) || !isBoard(g, g.puzzle.n)) return null;
+    const { puzzle } = g;
+    const { n } = puzzle;
+    const isCell = (c: unknown): c is Cell => Number.isInteger(c) && (c as number) >= 0 && (c as number) < n * n;
+    const whole = Array.isArray(g.log) && g.log.every((m) => isMove(m, n));
+    const past = Array.isArray(g.past) ? g.past : [];
+    return {
+      ...newGame(puzzle), values: g.values, notes: g.notes,
+      past: past.every((b) => b && isBoard(b, n)) ? past.map(({ values, notes }) => ({ values, notes })) : [],
+      selected: isCell(g.selected) ? g.selected : 0,
+      pencil: g.pencil === true, checked: g.checked === true,
+      wrong: Array.isArray(g.wrong) ? g.wrong.filter(isCell) : [],
+      log: whole ? g.log : [], partial: whole ? g.partial === true : g.values.some(Boolean),
+      played: Number.isFinite(g.played) && g.played >= 0 ? g.played : 0,
+    };
+  } catch {
+    return null;
+  }
+}
 export function load(): Game | null {
   try {
     localStorage.removeItem(KEY); // older versions kept the game here for good
-    const g = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Game | null;
-    if (!g) return null;
-    const size = g.puzzle.n ** 2;
-    const digitsOk = (xs: number[]) => xs.length === size && xs.every((v) => Number.isInteger(v) && v >= 0 && v <= g.puzzle.n);
-    const cells = g.puzzle.cages.flatMap((c) => c.cells);
-    if (![7, 8, 9].includes(g.puzzle.n) || !digitsOk(g.values) || !digitsOk(g.puzzle.solution) || g.notes.length !== size || new Set(cells).size !== size) return null;
-    return { ...newGame(g.puzzle), ...g, partial: g.log ? g.partial : g.values.some(Boolean), extra: [], selected: g.selected in g.values ? g.selected : 0 };
+    return restore(sessionStorage.getItem(KEY));
   } catch {
     return null;
   }

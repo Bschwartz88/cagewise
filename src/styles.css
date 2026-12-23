@@ -124,7 +124,7 @@
 
   /* Coach */
   .side { @apply min-h-0 overflow-y-auto; background: var(--surface); border-left: 1px solid var(--border); padding: 16px 24px 32px; }
-  .coach { @apply flex flex-col gap-6; }
+  .coach { @apply flex flex-col gap-5; }
   .coach-head { @apply flex items-center justify-between gap-3; min-height: 36px; }
   .coach h2 { font-size: 24px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; }
   .coach h2 span { @apply ml-1 whitespace-nowrap; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
@@ -138,8 +138,9 @@
   .step h3 { padding-bottom: 2px; }
   .step .btn { margin-top: 10px; background: transparent; border-color: currentColor; }
   .glossary { margin-top: -14px; font-size: 13px; color: var(--muted); }
+  .glossary .link { padding: 0; font-size: 13px; }
+  .coach-head h2 { @apply mr-auto min-w-0; }
   .glossary b { font-weight: 600; color: var(--text); }
-  .about { @apply flex flex-wrap items-center gap-2; font-size: 14px; font-weight: 550; color: var(--muted); }
   .hint-line { padding-bottom: 6px; }
 
   .why { @apply fixed z-20 flex flex-col gap-3 overflow-y-auto; top: var(--top, 12px); right: var(--right); width: 400px; max-height: calc(100dvh - 24px); padding: 16px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); font-size: 14px; }
@@ -159,7 +160,7 @@
 
   .verdict { @apply flex flex-col items-start gap-1; }
   .verdict .headline { font-size: 19px; line-height: 1.3; font-weight: 600; }
-  .tag { border-radius: 4px; padding: 2px 8px; font-size: 13px; font-weight: 550; }
+  .tag { @apply inline-block align-middle whitespace-nowrap; border-radius: 4px; padding: 2px 8px; font-size: 13px; font-weight: 550; }
   .tone-sure .tag { background: var(--sure-bg); color: var(--sure-ink); }
   .tone-if .tag { background: var(--if-bg); color: var(--if-ink); }
   .tone-open .tag { background: var(--open-bg); color: var(--open-ink); }
@@ -259,6 +260,8 @@
     .key-digit.as-note { font-size: 17px; }
     .odds button { height: 36px; }
     .btn { height: 40px; }
+    .coach-head { gap: 8px; }
+    .coach h2 span { white-space: normal; }
   }
   @media (max-width: 480px) { .top h1 span { @apply sr-only; } }
   @media (prefers-reduced-motion: reduce) { .drawer, .drawer.open, .stage { transition: none; } .is-won .cell, .win { animation: none; } }
