@@ -12,7 +12,7 @@ Pick a cell and the coach says what can go there, how likely each digit is, and 
 
 **On an iPhone:** open the address in Safari, tap Share, then Add to Home Screen.
 
-**Keys:** arrows move, 1–9 places, Shift+1–9 adds a note, Shift+click selects several cells for notes, A notes every digit, P keeps the pencil on, C shows or hides the coach, Esc clears a highlight, Backspace clears, Ctrl+Z undoes.
+**Keys:** arrows move, 1–9 places, Shift+1–9 adds a note, clicking the selected cell removes its digit and brings back its notes, Shift+click selects several cells for notes, A notes every digit, P keeps the pencil on, C shows or hides the coach, Esc clears a highlight, Backspace clears, Ctrl+Z undoes.
 
 ## Development
 Node 22 or later. `npm ci`, then `npm run dev` (port 8745), `npm test`, or `npm run test:e2e` (port 8746; needs Chrome, plus WebKit kept in `.browsers`). A push to `main` tests and publishes.

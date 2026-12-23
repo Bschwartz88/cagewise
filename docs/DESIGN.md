@@ -13,6 +13,7 @@ A personal trainer for large number-cage puzzles (7x7 to 9x9). It teaches which 
 - **Every "no" has a reason.** Any digit hard math rules out of a cell can be explained (`src/coach/cannot.ts`); a test checks this along whole solves.
 - **The cell comes first.** The coach answers for the selected cell, then for its cage, and labels which is which. "This cage must contain 7" was read as "this cell is 7".
 - **Notes stay as written.** Placing a digit doesn't clear notes unless Settings says so. The coach reads `liveNotes`, which skips digits already placed on the same lines.
+- **Removing a digit.** Clicking the selected cell removes its digit; a click from another cell only selects, so reading the coach is safe. Notes stay under a placed digit, unseen, and return when it goes. On the phone a quick double tap still opens the coach.
 - **Certainty has two grades.** "Hard math" uses only placed digits and cage math. Anything that uses pencil marks is conditional: "if your notes are right".
 - **Game record:** every move is logged with play time and what supported it (cage math, notes, or neither). The summary is made when the puzzle is solved and kept in IndexedDB; Settings exports a CSV. "Neither" is not called a guess, because the player may have reasoned it out.
 - **Mistakes:** repeats and broken cages show at once. During play only Check compares with the solution; the record reads it after the puzzle is solved. The coach never reads the solution.

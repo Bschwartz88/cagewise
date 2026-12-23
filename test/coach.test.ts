@@ -184,6 +184,11 @@ describe('cell answers', () => {
 });
 
 describe('outdated notes', () => {
+  it('ignores notes under a placed digit', () => {
+    const q = gridOf(7, ['+', 12, [1, 1], [1, 2]]);
+    const b = boardOf(7, [[1, 1, 5]], [[1, 1, [1, 2]]]);
+    expect(wrongNotes(7, analyzeCage(q, b, 0), b.notes, 0)).toEqual([]);
+  });
   it('are ignored by the coach and never become a step', () => {
     const b = boardOf(7, [[1, 5, 5]], [[1, 1, [5, 7]], [3, 5, [1, 5]]]);
     expect(liveNotes(7, b)[0]).toBe(1 << 7);

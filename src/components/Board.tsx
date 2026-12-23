@@ -31,9 +31,11 @@ interface Props {
   won: boolean;
   onPick: (cell: number, add: boolean) => void;
   onOpenCoach: () => void;
+  /** Empties the selected cell. Absent once the puzzle is solved. */
+  onRemove?: () => void;
 }
 
-export const BoardView = memo(function BoardView({ game, bad, hint, won, onPick, onOpenCoach }: Props) {
+export const BoardView = memo(function BoardView({ game, bad, hint, won, onPick, onOpenCoach, onRemove }: Props) {
   const { puzzle, values, notes, selected, extra, wrong } = game;
   const { n, cages } = puzzle;
   const home: number[] = [];
@@ -47,11 +49,14 @@ export const BoardView = memo(function BoardView({ game, bad, hint, won, onPick,
     if (root.current?.contains(document.activeElement)) root.current.querySelector<HTMLElement>(`[data-cell="${selected}"]`)?.focus();
   }, [selected]);
 
-  const pick = (i: number, add: boolean) => {
+  const pick = (i: number, add: boolean, pointer: boolean) => {
     if (add) return onPick(i, true);
     const now = performance.now();
-    if (last.current.cage === home[i] && now - last.current.time < 350) onOpenCoach();
+    const double = last.current.cage === home[i] && now - last.current.time < 350;
     last.current = { cage: home[i], time: now };
+    if (double) onOpenCoach();
+    // Only a cell that was already selected gives up its digit, so clicking around to read the coach is safe.
+    else if (pointer && i === selected && !extra.length && values[i] && onRemove) return onRemove();
     onPick(i, false);
   };
 
@@ -74,7 +79,7 @@ export const BoardView = memo(function BoardView({ game, bad, hint, won, onPick,
               bad.cells.has(i) ? 'repeats in its line' : '', wrong.includes(i) ? 'wrong' : '',
             ].filter(Boolean).join(', ');
             return (
-              <button key={i} type="button" role="gridcell" data-cell={i} className={`cell ${state}`} aria-label={label} aria-selected={i === selected || extra.includes(i)} tabIndex={i === selected ? 0 : -1} onClick={(e) => pick(i, e.shiftKey)}
+              <button key={i} type="button" role="gridcell" data-cell={i} className={`cell ${state}`} aria-label={label} aria-selected={i === selected || extra.includes(i)} tabIndex={i === selected ? 0 : -1} onClick={(e) => pick(i, e.shiftKey, e.detail > 0)}
                 style={won ? { '--wait': `${(Math.abs(r - Math.floor(selected / n)) + Math.abs(k - (selected % n))) * 70}ms` } as CSSProperties : undefined}>
                 {first && <span className={`target ${bad.cages.has(cage.id) ? 'is-bad' : ''}`}>{cageLabel(cage)}</span>}
                 {v ? <span className="digit">{v}</span> : ds.length > 0 && (

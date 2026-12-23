@@ -222,3 +222,31 @@ test('is installable', async ({ page }) => {
   expect(m).toMatchObject({ display: 'standalone', scope: '/cagewise/', start_url: '/cagewise/' });
   for (const i of m.icons) expect((await page.request.get(new URL(i.src, page.url()).href)).headers()['content-type']).toBe('image/png');
 });
+
+test('clicking the selected cell removes its digit and brings its notes back', async ({ page }) => {
+  await open(page, p);
+  await cell(page, 1).click();
+  await page.keyboard.press('Shift+Digit3');
+  await page.keyboard.press('Shift+Digit5');
+  await page.keyboard.press('6');
+  await expect(cell(page, 1)).toHaveAccessibleName(/digit 6/);
+  await expect(page.getByRole('button', { name: 'Clear all notes' })).toBeDisabled(); // none on show
+  await cell(page, 9).click();
+  await page.waitForTimeout(400);
+  await cell(page, 1).click(); // coming from another cell only selects
+  await expect(cell(page, 1)).toHaveAccessibleName(/digit 6/);
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter'); // the keyboard has Backspace for this
+  await expect(cell(page, 1)).toHaveAccessibleName(/digit 6/);
+  await page.waitForTimeout(400);
+  await cell(page, 1).click();
+  await expect(cell(page, 1)).toHaveAccessibleName(/empty, notes 3 5/);
+  await page.keyboard.press('Control+z');
+  await expect(cell(page, 1)).toHaveAccessibleName(/digit 6/);
+});
+
+test('clicking a solved board leaves it solved', async ({ page }) => {
+  await open(page, p, { values: p.solution, selected: 1 });
+  await cell(page, 1).click();
+  await expect(cell(page, 1)).toHaveAccessibleName(/digit/);
+});

@@ -129,6 +129,7 @@ export default function App() {
   const live = step && game && step.board === game.values && !making ? step : null;
   const hintCells = useMemo(() => new Set(coachShown ? live?.cells : []), [live, coachShown]);
   const pick = useCallback((cell: number, add: boolean) => dispatch({ type: 'select', cell, add }), []);
+  const remove = useCallback(() => dispatch({ type: 'erase' }), []);
   const openCoach = useCallback(() => setDrawer(true), []);
 
   // The solution may be read from here on: the puzzle is over.
@@ -185,8 +186,10 @@ export default function App() {
   </main>;
   const { puzzle } = game;
   const filled = game.values.filter(Boolean).length;
-  const noted = game.notes.some(Boolean);
-  const cageNoted = puzzle.cages.some((c) => c.cells.some((x) => game.notes[x]) && [game.selected, ...game.extra].some((x) => c.cells.includes(x)));
+  // Notes under a placed digit don't show, so they don't count here.
+  const shown = (x: number) => !!game.notes[x] && !game.values[x];
+  const noted = game.notes.some((_, x) => shown(x));
+  const cageNoted = puzzle.cages.some((c) => c.cells.some(shown) && [game.selected, ...game.extra].some((x) => c.cells.includes(x)));
   const message = making ?? (done ? 'Solved. Every digit is right.'
     : game.checked ? (game.wrong.length ? `${game.wrong.length} wrong digit${game.wrong.length === 1 ? '' : 's'}, underlined on the board.` : filled ? 'No mistakes so far.' : 'Nothing is placed yet.')
     : bad.cells.size ? 'A digit repeats in its row or column.'
@@ -213,7 +216,7 @@ export default function App() {
           <div className="ruler across" aria-hidden="true">{marks.map((i) => <span key={i} className={i === at[1] ? 'on' : ''}>C{i + 1}</span>)}</div>
           <div className="ruler down" aria-hidden="true">{marks.map((i) => <span key={i} className={i === at[0] ? 'on' : ''}>R{i + 1}</span>)}</div>
           <div className="stage" ref={stage}>
-            <BoardView game={game} bad={bad} hint={hintCells} won={!!win} onPick={pick} onOpenCoach={openCoach} />
+            <BoardView game={game} bad={bad} hint={hintCells} won={!!win} onPick={pick} onOpenCoach={openCoach} onRemove={done ? undefined : remove} />
             {making && <div className="veil" />}
             {win && !making && <Win {...cheer(win)} time={clock(win.seconds)} r={win} saveFailed={saveFailed} onClose={() => setWin(null)} onNew={() => setDialog('new')} />}
           </div>
@@ -227,7 +230,7 @@ export default function App() {
         </>}
         </div>
         <Pad game={game} dispatch={dispatch} onAnalyze={isWide ? undefined : openCoach} />
-        {isWide && <p className="keys">Arrows move. 1–{puzzle.n} places, Shift+number adds a note. Shift+click selects several cells. P pencil, A all notes, Backspace clears, C coach.</p>}
+        {isWide && <p className="keys">Arrows move. 1–{puzzle.n} places, Shift+number adds a note. Click a selected digit to remove it. Shift+click selects several cells. P pencil, A all notes, Backspace clears, C coach.</p>}
       </main>
       {isWide ? prefs.coach && <aside className="side" aria-label="Coach">{coach}</aside> : <Drawer open={drawer} onClose={() => setDrawer(false)}>{coach}</Drawer>}
       <Settings open={dialog === 'settings'} prefs={prefs} onChange={setPrefs} onClose={() => setDialog(null)} />

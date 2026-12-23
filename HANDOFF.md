@@ -2,6 +2,13 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
+## 23 Dec 2026, Claude Code: a click removes a placed digit, built locally
+- State: committed, not pushed or published. 48 unit and 42 browser tests pass.
+- Clicking the selected cell removes its digit and brings back the notes that were there (`src/components/Board.tsx`). A click from another cell only selects. A solved board doesn't react.
+- Notes now stay under a placed digit, so Backspace, Erase and typing the digit again bring them back too. The "Clear" buttons count only notes on show.
+- Known problem: on the phone, a quick double tap on a filled cell that is already selected removes the digit and opens the coach. Undo restores it. From another cell, a double tap only opens the coach.
+- Waiting on the owner: OK to push, which publishes the site.
+
 ## 23 Dec 2026, Claude Code: the owner's second feedback, published
 - State: both feedback rounds were published on 23 Dec 2026 with the owner's OK. 46 unit and 38 browser tests pass.
 - Why not: `src/coach/cannot.ts` gives a reason for every digit hard math rules out of a cell, following the chain through the cage's other cells and neighbouring cages. The coach lists notes to cross off, and a link answers for the other digits. The report behind it (4− cage, R3C5 not 6, R4C5 not 2) was correct advice with no explanation; that board is a test.

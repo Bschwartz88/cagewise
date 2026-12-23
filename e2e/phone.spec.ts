@@ -60,3 +60,19 @@ test('the game survives closing the page', async ({ page }) => {
   await page.reload();
   await expect(cell(page, 4)).toHaveAccessibleName(/digit 6/);
 });
+
+test('a tap on the selected cell removes its digit, a double tap only opens the coach', async ({ page }) => {
+  await open(page, p);
+  await cell(page, 4).tap();
+  await page.getByRole('button', { name: 'Place 6' }).tap();
+  await cell(page, 20).tap();
+  await page.waitForTimeout(400);
+  await cell(page, 4).tap();
+  await cell(page, 4).tap();
+  await expect(page.getByRole('dialog', { name: 'Coach' })).toBeVisible();
+  await expect(cell(page, 4)).toHaveAccessibleName(/digit 6/);
+  await page.getByRole('button', { name: 'Close coach' }).tap();
+  await page.waitForTimeout(400);
+  await cell(page, 4).tap();
+  await expect(cell(page, 4)).toHaveAccessibleName(/empty/);
+});

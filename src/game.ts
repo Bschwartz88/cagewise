@@ -92,8 +92,8 @@ function step(g: Game, a: Exclude<Action, { type: 'new' }>): Game {
       }
       if (g.values[c] === a.digit) return note(change(g, g.values.with(c, 0), g.notes), { kind: 'clear', cells: [c] });
       const grade = gradeMove(g.puzzle, g, c, a.digit);
+      // The cell's own notes stay under the digit, so removing it brings them back.
       const notes = [...g.notes];
-      notes[c] = 0;
       if (a.tidy) for (const p of peers(n, c)) notes[p] &= ~bit(a.digit);
       return note(change(g, g.values.with(c, a.digit), notes), { kind: 'place', cells: [c], digit: a.digit, grade });
     }

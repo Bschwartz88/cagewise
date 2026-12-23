@@ -26,6 +26,13 @@ describe('selecting several cells', () => {
 });
 
 describe('clearing', () => {
+  it('removing a digit brings back the notes that were under it', () => {
+    const noted = play({ ...newGame(p), selected: 0 }, { type: 'digit', digit: 2, note: true }, { type: 'digit', digit: 6, note: true });
+    for (const remove of [{ type: 'erase' }, { type: 'digit', digit: 6 }] as Action[]) {
+      const g = play(noted, { type: 'digit', digit: 5 }, { type: 'digit', digit: 6 }, remove);
+      expect([g.values[0], g.notes[0]]).toEqual([0, noted.notes[0]]);
+    }
+  });
   it('clears one cage, all notes, or everything, and undo restores it', () => {
     const [one, two] = p.cages.filter((c) => c.cells.length > 1);
     const start: Game = { ...newGame(p), selected: one.cells[0], notes: p.solution.map(() => 6), values: p.solution.map((d, i) => (i === two.cells[0] ? d : 0)) };
