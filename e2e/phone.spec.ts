@@ -86,3 +86,10 @@ test('a tap on the selected cell removes its digit, a double tap only opens the 
   await cell(page, 4).tap();
   await expect(cell(page, 4)).toHaveAccessibleName(/empty/);
 });
+
+test('the new puzzle dialog fits without scrolling', async ({ page }) => {
+  await open(page, p, { values: p.solution.map((d, i) => (i ? 0 : d)) });
+  await page.getByRole('button', { name: 'New puzzle' }).tap();
+  await page.getByRole('heading', { name: 'New puzzle' }).waitFor();
+  expect(await page.locator('dialog[open]').evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(1);
+});

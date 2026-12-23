@@ -3,7 +3,7 @@
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
 ## 23 Dec 2026, Claude Code: Easy replaced by Expert, not published
-- State: committed on `main`, not pushed. 70 unit and 52 browser tests pass.
+- State: committed on `main`, not pushed. 70 unit and 54 browser tests pass.
 - The owner asked for it. Levels are now Medium, Hard and Expert (`levels` in `src/engine/types.ts`). An expert puzzle can't be finished without a group of four, hidden triple, X-wing or row or column total. Hard needs what it needed before today.
 - A saved default or an open game from the Easy level becomes Medium (`levelOf`). Solved Easy games stay in the history as Easy.
 - Speed on the owner's PC: an expert 9x9 takes about 0.7 seconds to make, 5 at worst in 32. Not measured on a physical iPhone.
