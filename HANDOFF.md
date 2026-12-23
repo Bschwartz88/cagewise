@@ -2,19 +2,19 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
-## 23 Dec 2026, Claude Code: each visit starts with an empty board, built locally
-- State: committed, not pushed or published. 48 unit and 48 browser tests pass.
+## 23 Dec 2026, Claude Code: each visit starts with an empty board, published
+- State: published 23 Dec 2026 with the owner's OK, together with the section below. 48 unit and 48 browser tests pass; both changes were also checked on the live site in Chrome.
+- Publishing: the first run failed in `deploy-pages` ("No artifacts named github-pages") because GitHub listed the upload late. Running the workflow again fixed it.
+- Git: commits after `015318f` are notes only and not pushed. Pushing them republishes the site, so ask first.
 - The owner's choice: a new visit starts a new puzzle at the default size and level, or asks when no default is set. A refresh keeps the game. The game moved from `localStorage` to the tab's `sessionStorage` (`src/game.ts`); a game saved by an older version is deleted on the first load. Settings and solved games are still kept.
 - Known limit: Chrome brings the tab's game back if it restores the tab itself (reopen closed tab, "Continue where you left off"). Not tested: when a physical iPhone drops the game.
 - This replaces the earlier rule that an unfinished game always reopens.
-- Waiting on the owner: OK to push, which publishes this and the section below.
 
-## 23 Dec 2026, Claude Code: a click removes a placed digit, built locally
-- State: committed, not pushed or published. 48 unit and 42 browser tests pass.
+## 23 Dec 2026, Claude Code: a click removes a placed digit
+- State: published later the same day. 48 unit and 42 browser tests pass.
 - Clicking the selected cell removes its digit and brings back the notes that were there (`src/components/Board.tsx`). A click from another cell only selects. A solved board doesn't react.
 - Notes now stay under a placed digit, so Backspace, Erase and typing the digit again bring them back too. The "Clear" buttons count only notes on show.
 - Known problem: on the phone, a quick double tap on a filled cell that is already selected removes the digit and opens the coach. Undo restores it. From another cell, a double tap only opens the coach.
-- Waiting on the owner: OK to push, which publishes the site.
 
 ## 23 Dec 2026, Claude Code: the owner's second feedback, published
 - State: both feedback rounds were published on 23 Dec 2026 with the owner's OK. 46 unit and 38 browser tests pass.
