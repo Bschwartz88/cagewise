@@ -175,14 +175,14 @@ export default function App() {
     dispatch({ type: 'tip', technique: s.technique, cell: s.place?.cell ?? s.because[0] });
     const { n } = game.puzzle;
     const off = s.crossOff.map((x) => `${joinWords(x.digits)} in ${cellName(n, x.cell)}`);
-    const todo = s.place ? ` → place ${s.place.digit} in ${cellName(n, s.place.cell)}.`
+    const todo = s.place ? `${s.text.includes('\n') ? '\nSo' : ' →'} place ${s.place.digit} in ${cellName(n, s.place.cell)}.`
       : off.length ? ` Cross off ${joinWords(off)}.` : ' That is worth adding to your notes.';
     dispatch({ type: 'select', cell: s.place?.cell ?? (s.cage ?? { cells: s.because }).cells[0] });
     // A cage step only says what is left, so a crossed-off note gets its reason too. Other steps carry their own.
     const x = s.technique === 'cage' && !s.place ? s.crossOff[0] : undefined;
     const home = x && game.puzzle.cages.find((c) => c.cells.includes(x.cell))!;
     const why = x && whyNot(n, analyzeCage(game.puzzle, game, home!.id), x.cell, x.digits[0]);
-    const text = s.place ? s.text.replace(/\.$/, '') : `${s.text}${why ? ` Why not ${x!.digits[0]} in ${cellName(n, x!.cell)}? ${why}` : ''}`;
+    const text = s.place ? (s.text.includes('\n') ? s.text : s.text.replace(/\.$/, '')) : `${s.text}${why ? ` Why not ${x!.digits[0]} in ${cellName(n, x!.cell)}? ${why}` : ''}`;
     setStep({ text: `${text}${todo}`, cells: [...s.because, ...s.crossOff.map((x) => x.cell), ...(s.place ? [s.place.cell] : [])], board: game.values });
   };
 

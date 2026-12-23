@@ -2,6 +2,13 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
+## 23 Dec 2026, Claude Code: proofs told case by case, not published
+- State: committed on `main`, not pushed. 71 unit and 55 browser tests pass; the owner's board is a test in both.
+- Why: the coach was right that a 3− cage had to be {3, 6}, but only said "Column 5 adds up to 28". The owner showed the reasoning they want: try each set the cage can take and say which one fails.
+- Now: every settled digit comes with its proof in the cage card and the useful step, using only the facts it needs. "Why can't" groups digits that share a reason. Row and column rules match the actual digits left, not just their sum. Products cover one line only.
+- Known: a claim that rests on another cage's claim can still read long. Totals over two or three rows list each cage's share, which is right but heavy.
+- Speed: an expert 9x9 took about 1.1 seconds on the owner's PC, 5.5 at worst in 30.
+
 ## 23 Dec 2026, Claude Code: Easy replaced by Expert, published
 - State: published 23 Dec 2026 with the owner's OK; the new workflow and the live site were checked. 70 unit and 54 browser tests pass.
 - The owner asked for it. Levels are now Medium, Hard and Expert (`levels` in `src/engine/types.ts`). An expert puzzle can't be finished without a group of four, hidden triple, X-wing or row or column total. Hard needs what it needed before today.

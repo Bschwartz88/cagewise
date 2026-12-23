@@ -85,7 +85,7 @@ describe('pencil marks', () => {
     const b = analyzeCage(gridOf(9, ['×', 126, [1, 2], [2, 1], [2, 2], [2, 3]]), boardOf(9, [[2, 2, 6], [5, 2, 1], [5, 3, 1]], [[2, 3, [3]]]), 0);
     expect(b.verdict).toBe('forced');
     expect(b.headline).toBe('126× cage (4 cells): place 1 in R2C1');
-    expect(b.detail).toBe('If your notes are right, also 7 in R1C2 and 3 in R2C3.');
+    expect(b.detail).toBe("The 126× cage at R1C2 can only be {1, 3, 6, 7}.\n1 can't go in R1C2: Column 2 already has a 1, at R5C2.\n1 can't go in R2C3: Column 3 already has a 1, at R5C3.\nIf your notes are right, also 7 in R1C2 and 3 in R2C3.");
   });
   it('says when notes leave nothing', () => {
     const a = analyzeCage(g, boardOf(9, [], [[3, 1, [9]]]), 0);

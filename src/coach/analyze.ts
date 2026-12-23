@@ -1,9 +1,9 @@
 import { bit, count, digits, has } from '../engine/bits';
 import { aligned, cageLabel, cellName, lineCells, lineName, linesOf, peers } from '../engine/lines';
-import { cagePlace, capital, joinWords, nakedSubsets } from '../engine/logic';
+import { joinWords, nakedSubsets } from '../engine/logic';
 import { arrangements, distinctCombos } from '../engine/tuples';
 import type { Board, Cage, Cell, Grid } from '../engine/types';
-import { type Facts, hardFacts, hardMasks, isBent, unionAt, waysLeft } from './facts';
+import { claimLine, type Facts, hardFacts, hardMasks, isBent, story, unionAt, waysLeft } from './facts';
 
 export type Verdict =
   | 'solved' // filled in and correct for this cage
@@ -116,14 +116,7 @@ function hardLines(n: number, f: Facts, allCombos: number[][], hardCombos: numbe
     blocked.push(`${d} ${hit.length === at.length ? 'anywhere in this cage' : `in ${names(hit)}`} (${lines.map((l) => lineName(n, l)).join(', ')})`);
   }
   if (blocked.length) out.push(`Blocked by placed digits: ${blocked.join('; ')}.`);
-  for (const c of f.claims) {
-    const ds = joinWords(digits(c.cut));
-    const many = count(c.cut) > 1;
-    const result = c.at.length === open.length ? `${ds} ${many ? 'are' : 'is'} out of this cage` : `${ds} can't go in ${names(c.at)}`;
-    out.push(c.cage.cells.length === 1 ? `${cellName(n, c.cage.cells[0])} is a single-cell cage worth ${ds}, so ${result}.`
-      : `${capital(cagePlace(n, c.cage))} must use ${joinWords(digits(c.mask))} in ${lineName(n, c.line)}, so ${result}.`);
-  }
-  return [...out, ...f.rules.map((r) => r.reason())];
+  return [...out, ...f.claims.map((c) => claimLine(n, f, c)), ...f.rules.map((r) => r.reason())];
 }
 
 /** Two cells noted {4}, or three noted {1, 2} between them, can't all be right. Finds the smallest such group. */
@@ -279,7 +272,7 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
   const forced = forcedIn(hardFits);
   if (forced.length) {
     const more = noteFits.length && !clash ? forcedIn(noteFits).filter((m) => !forced.some((f) => f.cell === m.cell)) : [];
-    return say('forced', `place ${moveText(forced)}`, more.length ? `If your notes are right, also ${moveText(more)}.` : '', forced);
+    return say('forced', `place ${moveText(forced)}`, `${story(n, facts, forced)}${more.length ? `\nIf your notes are right, also ${moveText(more)}.` : ''}`, forced);
   }
   if (!noteFits.length)
     return say('notes-clash', 'your notes leave no combination', `Hard math still allows ${plural(hardCombos.length, 'combination')}, so a note in this cage or on its lines is missing a digit.`);

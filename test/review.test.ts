@@ -48,7 +48,7 @@ describe('hard math reaches further, by proof only', () => {
   it('subtracts a row from its fixed sum', () => {
     const a = analyzeCage(gridOf(7, ...row), boardOf(7), 2);
     expect(a.moves).toContainEqual({ cell: 6, digit: 3 });
-    expect(whyNot(7, a, 6, 5)).toBe('Row 1 adds up to 28. The other cells there take 25, which leaves 3 for R1C7.');
+    expect(whyNot(7, a, 6, 5)).toBe('Every row holds 1 to 7, which adds up to 28.\nIn Row 1, the 12+ cage at R1C1 takes 12 and the 13+ cage at R1C4 takes 13, 25 in all, so R1C7 must be 3.');
     const s = solveLogic(gridOf(7, ...row), startMasks(7, Array(49).fill(0)), 4, true);
     expect(s.masks[6]).toBe(1 << 3);
   });
@@ -56,7 +56,22 @@ describe('hard math reaches further, by proof only', () => {
     const g = gridOf(7, ['×', 12, [1, 1], [1, 2], [1, 3]], ['×', 210, [1, 4], [1, 5], [1, 6]], ['+', 5, [1, 7], [2, 7]]);
     expect(analyzeCage(g, boardOf(7), 2).moves).toContainEqual({ cell: 6, digit: 2 });
     const t = [...totals(7, g.cages, g.cages.map((c) => arrangements(7, c)), startMasks(7, Array(49).fill(0)))].find((x) => x.kind === 'product')!;
-    expect(totalText(7, t)).toBe('Row 1 multiplies to 5,040. The other cells there account for 2,520, which leaves 2 for R1C7.');
+    expect(totalText(7, t, g.cages)).toBe('Every row holds 1 to 7, which multiplied together makes 5,040.\nIn Row 1, the 12× cage at R1C1 takes 12 and the 210× cage at R1C4 takes 210, 2,520 in all, so R1C7 must be 2.');
+  });
+  // The owner's Expert board: the coach was right and could not say why.
+  it('works a column through case by case, as a person would', () => {
+    const g = gridOf(7, ['+', 16, [2, 4], [2, 5], [3, 5], [4, 5]], ['-', 3, [6, 5], [7, 5]], ['=', 1, [1, 5]]);
+    const b = boardOf(7, [[1, 5, 1], [3, 6, 3], [4, 7, 2], [5, 5, 4], [5, 7, 1], [6, 6, 1], [6, 7, 4], [7, 6, 4], [7, 7, 6]]);
+    const proof = ['In Column 5, 1 and 4 are taken (R1C5 and R5C5), so R2C5, R3C5, R4C5, R6C5 and R7C5 share 2, 3, 5, 6 and 7.',
+      'The 3− cage at R6C5 can take only {2, 5} or {3, 6} of those.',
+      'If it takes {2, 5}: R2C5, R3C5 and R4C5 get {3, 6, 7}. Those already add up to 16, with nothing left for R2C4. Impossible.',
+      'If it takes {3, 6}: R2C5, R3C5 and R4C5 get {2, 5, 7}. Those add up to 14, so R2C4 is 2.',
+      'So the 3− cage at R6C5 is {3, 6}.'].join('\n');
+    expect(whyNot(7, analyzeCage(g, b, 0), at(7, 2, 4), 5)).toBe(proof);
+    const a = analyzeCage(g, b, 1);
+    expect(a.moves).toEqual([{ cell: at(7, 6, 5), digit: 6 }, { cell: at(7, 7, 5), digit: 3 }]);
+    expect(a.detail).toBe(`Column 5 already has 1 and 4, so the 3− cage at R6C5 can only be {2, 5} or {3, 6}.\n${proof}\n6 can't go in R7C5: Row 7 already has a 6, at R7C7.`);
+    expect(nextStep(g, b)).toMatchObject({ place: { cell: at(7, 6, 5), digit: 6 }, text: a.detail });
   });
   it('never uses a total on a row it does not know completely', () => {
     const a = analyzeCage(gridOf(7, row[0], row[2]), boardOf(7), 1);

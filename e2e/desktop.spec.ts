@@ -272,3 +272,18 @@ test('clicking a solved board leaves it solved', async ({ page }) => {
   await cell(page, 1).click();
   await expect(cell(page, 1)).toHaveAccessibleName(/digit/);
 });
+
+test('a proof is told step by step, once', async ({ page }) => {
+  const at = (r: number, c: number) => (r - 1) * 7 + c - 1;
+  const groups: [Op, number, number[]][] = [['+', 16, [at(2, 4), at(2, 5), at(3, 5), at(4, 5)]], ['-', 3, [at(6, 5), at(7, 5)]]];
+  const used = new Set(groups.flatMap((x) => x[2]));
+  const values = Array(49).fill(0);
+  for (const [r, c, d] of [[1, 5, 1], [3, 6, 3], [4, 7, 2], [5, 5, 4], [5, 7, 1], [6, 6, 1], [6, 7, 4], [7, 6, 4], [7, 7, 6]]) values[at(r, c)] = d;
+  for (let i = 0; i < 49; i++) if (!used.has(i)) groups.push(values[i] ? ['=', values[i], [i]] : ['+', 28, [i]]);
+  await open(page, { ...p, cages: groups.map(([op, target, cells], id) => ({ id, op, target, cells })) }, { values, selected: at(6, 5) }, 'dark');
+  const cage = page.getByRole('region', { name: 'The whole cage' });
+  await expect(cage).toContainText('If it takes {2, 5}: R2C5, R3C5 and R4C5 get {3, 6, 7}. Those already add up to 16, with nothing left for R2C4. Impossible.');
+  await page.getByRole('button', { name: /Why can't R6C5 be/ }).click();
+  await expect(page.getByText('2 and 5. The proof above rules this out.')).toBeVisible();
+  await page.screenshot({ path: '.taste-skill/shots/desktop-proof.png' });
+});

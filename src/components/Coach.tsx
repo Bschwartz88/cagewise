@@ -99,6 +99,8 @@ function WhyNot({ n, a, cell, notes }: { n: number; a: Analysis; cell: Cell; not
   const me = a.cells.find((c) => c.cell === cell)!;
   const others = me.placed || !me.hardMask ? [] : digits(fullMask(n) & ~me.hardMask & ~notes[cell])
     .flatMap((digit) => { const reason = whyNot(n, a, cell, digit); return reason ? [{ digit, reason }] : []; });
+  // Digits that fail for the same reason are told together.
+  const groups = [...new Set(others.map((o) => o.reason))].map((reason) => ({ reason, digits: others.filter((o) => o.reason === reason).map((o) => o.digit) }));
   if (!wrong.length && !others.length) return null;
   return (
     <section className="whynot" aria-label="Why not">
@@ -112,7 +114,7 @@ function WhyNot({ n, a, cell, notes }: { n: number; a: Analysis; cell: Cell; not
       {others.length > 0 && (
         <>
           <button type="button" className="link" aria-expanded={rest} onClick={() => setRest(!rest)}>Why can't {cellName(n, cell)} be {joinWords(others.map((o) => o.digit), 'or')}?</button>
-          {rest && <ul className="reasons">{others.map((o) => <li key={o.digit}><b>{o.digit}.</b> {o.reason}</li>)}</ul>}
+          {rest && <ul className="reasons">{groups.map((g) => <li key={g.reason}><b>{joinWords(g.digits)}.</b> {a.detail.includes(g.reason) ? 'The proof above rules this out.' : g.reason}</li>)}</ul>}
         </>
       )}
     </section>
@@ -188,7 +190,7 @@ export function Coach({ n, a, cell, notes, glossary, onGlossary, step, onStep, o
       {k > 1 && (
         <section className={`verdict tone-${tone}`} aria-live="polite" aria-label="The whole cage" data-verdict={a.verdict}>
           <p className="headline">{a.headline} <span className="tag">{word}</span></p>
-          {a.detail && <p>{a.detail}</p>}
+          {a.detail && !step?.includes(a.detail) && <p>{a.detail}</p>}
         </section>
       )}
 

@@ -195,6 +195,8 @@
   .combos .on { outline: 2px solid var(--accent); outline-offset: -1px; }
   .link { @apply pt-2 underline; font-size: 14px; }
   .reasons { @apply flex flex-col gap-2; }
+  /* Proofs come one step to a line. */
+  .reasons li, .step p, .verdict p { white-space: pre-line; }
 
   /* New puzzle */
   .dialog { @apply m-auto; width: min(400px, calc(100vw - 32px)); border: 0; border-radius: 8px; padding: 24px; background: var(--surface); color: var(--text); }

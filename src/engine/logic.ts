@@ -197,7 +197,7 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
         cages[p.cage].cells.forEach((c, k) => cuts.push([c, ~options[p.cage].reduce((m, a) => m | bit(a[k]), 0)]));
       }
       // One at a time: whatever it settles is easier to follow up with the simpler techniques.
-      if (apply('total', t.cells, cuts, () => totalText(n, t), t.parts.length === 1 ? cages[t.parts[0].cage] : undefined)) return true;
+      if (apply('total', t.cells, cuts, () => totalText(n, t, cages), t.parts.length === 1 ? cages[t.parts[0].cage] : undefined)) return true;
     }
     return false;
   };
