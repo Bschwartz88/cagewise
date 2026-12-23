@@ -2,8 +2,8 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
-## 23 Dec 2026, Claude Code: each option tried against the row total, not published
-- State: committed on `main`, not pushed. 78 unit and 57 browser tests pass; the owner's second board is a test in both.
+## 23 Dec 2026, Claude Code: each option tried against the row total, published
+- State: published. 78 unit and 57 browser tests pass; the owner's second board is a test in both.
 - Why: three cages were open in Row 1, and the coach only worked with two, so it fell back on "Columns 1 and 2 add up to 56". The owner's test: 3÷ is {1, 3} or {2, 6}; {1, 3} leaves 14 for two cells, which is impossible.
 - Now: `lineCases` and `caseRule` in `src/coach/tests.ts` try up to four sets of one cage in a line, with any number of other cages open, and say what each leaves. "Row and column totals" shows the test for a line when it settles something.
 - Checked: no true digit ruled out in 3,725 cages on the three sizes. Cages settled on an empty board: 7x7 50 to 51, 8x8 48 to 48, 9x9 51 to 55.
