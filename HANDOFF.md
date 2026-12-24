@@ -2,6 +2,16 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
+## 23 Dec 2026, Claude Code: end of session, start here
+- State: two changes are finished, tested and committed locally, but not published: the cell test in the coach (`1c06d3a`) and the new levels (`212cade`). The live site is still `d0acb38`. Details are in the two sections below.
+- Waiting on the owner: an OK to push `main`, which publishes the site. They were asked and haven't answered yet. After a push, check the workflow, then run `node scripts/live.mjs`.
+- Then the owner should play the new Expert. If it is still too easy, raise `NEEDS` in `src/generator/generate.ts`; if it feels samey, add variety, because most of its hard steps are a cage tested against its neighbour.
+- What the owner wants from the coach: a proof a person can follow. Name the few options, try each, say which fails and why, for the cell as well as the cage. When they send a screenshot of a confusing text, turn that board into a test first; three are in `test/review.test.ts`.
+- Where things live: the tests a person runs in `src/engine/tests.ts` (shared by the coach and the solver), the cell's panel in `src/coach/cell.ts`, the proofs in `src/coach/facts.ts`, the levels in `src/engine/logic.ts` and `src/generator/generate.ts`.
+- After any change to coach math, check that no cage loses its true solution and that the number of cages settled on an empty board barely moves, on all three sizes.
+- Open: shorten long cage proofs; let the cell test use pencil marks too, if the owner wants it; clear buttons on the phone.
+- Not tested: a physical iPhone, including how long it takes to make an Expert puzzle.
+
 ## 23 Dec 2026, Claude Code: a harder Expert, the other levels moved down, not published
 - State: committed locally, not pushed; pushing publishes the site, so ask first. 83 unit and 58 browser tests pass.
 - Why: the owner found Expert too easy. Measured, an old expert puzzle needed about 2 advanced steps out of 95 (7x7) to 172 (9x9).
@@ -19,7 +29,7 @@ Newest section first. Write each section for an AI that has never seen this proj
 - By design: the coach looks a fixed distance, so on the owner's board R2C6 and R2C7 settle only after the 1 is placed.
 - Known: the longest proof seen grew from 1,275 to 1,514 characters (measured before the repeats were cut). The test uses hard math only, not pencil marks.
 
-## 23 Dec 2026, Claude Code: end of session (before the cell test)
+## 23 Dec 2026, Claude Code: end of an earlier session (before the cell test)
 - State: everything is live. The published code is `d0acb38`; its workflow passed, and `scripts/live.mjs` passed on the live site in Chrome and a simulated iPhone. Later commits are notes only and not pushed. Pushing them republishes the site, so ask first.
 - What the owner wants from the coach: a proof a person can follow. Name the few options, try each, say which fails and why. When they send a screenshot of a confusing text, turn that board into a test first. Two are in `test/review.test.ts`: "works a column through case by case" and "tries each option of a cage against the row total".
 - An old screenshot can show old wording: the app keeps an offline copy until it is closed and reopened. "Row and column totals" in the coach means a version from 23 Dec 2026 or later.
