@@ -1,7 +1,7 @@
-import { bit, count, digits, fullMask } from '../engine/bits';
-import { cellName, lineCells, lineName } from '../engine/lines';
-import { cagePlace, joinWords } from '../engine/logic';
-import type { Cage, Cell } from '../engine/types';
+import { bit, count, digits, fullMask } from './bits';
+import { cellName, lineCells, lineName } from './lines';
+import { cagePlace, joinWords } from './logic';
+import type { Cage, Cell } from './types';
 
 type Fits = readonly (readonly number[])[];
 const braces = (mask: number) => (count(mask) === 1 ? `${digits(mask)[0]}` : `{${digits(mask).join(', ')}}`);

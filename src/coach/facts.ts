@@ -4,7 +4,7 @@ import { cagePlace, capital, claimedDigits, joinWords, type Technique } from '..
 import { totals, totalText } from '../engine/totals';
 import { arrangements, distinctCombos } from '../engine/tuples';
 import type { Cage, Cell, Grid } from '../engine/types';
-import { budget, budgetRule, caseRule, cellRule, lineCases, neighborRule, remainder } from './tests';
+import { budget, budgetRule, caseRule, cellRule, lineCases, neighborRule, remainder } from '../engine/tests';
 
 /** A digit an open cell can't hold because of something outside its cage. */
 export interface Bar { cell: Cell; digit: number; reason: () => string }

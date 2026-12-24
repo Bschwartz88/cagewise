@@ -38,8 +38,9 @@ export function gradeMove(puzzle: Puzzle, board: Board, cell: Cell, digit: numbe
 
 export const techniqueNames: Record<Technique, string> = {
   placed: 'Placed digit', cage: 'Cage combinations', 'hidden-single': 'Only place in a line', claim: 'Cage claims a line',
-  pair: 'Pair', triple: 'Triple', 'hidden-pair': 'Hidden pair', 'line-claim': 'Line claims a cage', neighbor: 'Neighboring cage',
+  pair: 'Pair', triple: 'Triple', 'hidden-pair': 'Hidden pair', 'line-claim': 'Line claims a cage',
   quad: 'Group of four', 'hidden-triple': 'Hidden triple', 'x-wing': 'X-wing', total: 'Row or column total',
+  neighbor: 'Neighboring cage', 'line-test': 'Cage options tried in a line', 'cell-test': 'Cell digits tried in a line', swordfish: 'Swordfish',
 };
 const order = Object.keys(techniqueNames) as Technique[];
 

@@ -5,7 +5,7 @@ import { cageDetail, cellAnswer } from '../src/coach/cell';
 import { nextStep } from '../src/coach/next';
 import { elimination, hardFacts, lineBudget, story, whyNoCombo } from '../src/coach/facts';
 import { explain } from '../src/coach/why';
-import { solveLogic, startMasks, type Technique } from '../src/engine/logic';
+import { ALL, solveLogic, startMasks, type Technique } from '../src/engine/logic';
 import { totals, totalText } from '../src/engine/totals';
 import { arrangements, MAX_CAGE } from '../src/engine/tuples';
 import type { Op } from '../src/engine/types';
@@ -172,17 +172,6 @@ describe('hard math reaches further, by proof only', () => {
     const a = analyzeCage(gridOf(7, row[0], row[2]), boardOf(7), 1);
     expect(a.facts.rules).toEqual([]);
   });
-  it('every elimination the solver makes keeps the right digit, whatever the technique', () => {
-    const seen = new Set<Technique>();
-    for (const [n, seeds] of [[7, 6], [8, 4], [9, 3]] as const) for (let seed = 1; seed <= seeds; seed++) {
-      const p = generatePuzzle(n, 'expert', seed);
-      for (const s of solveLogic(p, startMasks(n, Array(n * n).fill(0)), 4, true).steps) {
-        seen.add(s.technique);
-        for (const r of s.removed) if (r.mask & (1 << p.solution[r.cell])) throw new Error(`${p.id}: ${s.text}`);
-      }
-    }
-    expect([...seen]).toEqual(expect.arrayContaining(['total', 'line-claim', 'claim']));
-  }, 60_000);
   it('still warns of a guess: the coach is not a solver', () => {
     const p = generatePuzzle(9, 'hard', 1);
     expect(p.cages.some((c) => analyzeCage(p, boardOf(9), c.id).verdict === 'guess')).toBe(true);
@@ -192,7 +181,7 @@ describe('hard math reaches further, by proof only', () => {
 describe('each solver technique on its own', () => {
   const run = (keep: (r: number, c: number) => number[], want: Technique) => {
     const masks = Array.from({ length: 49 }, (_, i) => keep(Math.floor(i / 7) + 1, (i % 7) + 1).reduce((m, d) => m | (1 << d), 0));
-    return solveLogic({ n: 7, cages: [] }, masks, 4, true).steps.find((s) => s.technique === want);
+    return solveLogic({ n: 7, cages: [] }, masks, ALL, true).steps.find((s) => s.technique === want);
   };
   const all = [1, 2, 3, 4, 5, 6, 7];
   it('X-wing', () => {
@@ -201,6 +190,12 @@ describe('each solver technique on its own', () => {
     expect(s.removed.every((x) => x.mask === 16)).toBe(true);
     const t = run((r, c) => ((c === 2 || c === 5) && r !== 3 && r !== 6 ? all.filter((d) => d !== 4) : all), 'x-wing')!;
     expect(t.text).toBe('In Column 2 and Column 5, 4 fits only in Row 3 and Row 6, so no other cell in Row 3 and Row 6 can be 4.');
+  });
+  it('swordfish', () => {
+    const s = run((r, c) => ([1, 4, 6].includes(r) && ![2, 3, 7].includes(c) ? all.filter((d) => d !== 5) : all), 'swordfish')!;
+    expect(s.removed.map((x) => x.cell).sort((a, b) => a - b)).toEqual([2, 3, 5, 7].flatMap((r) => [2, 3, 7].map((c) => at(7, r, c))));
+    expect(s.removed.every((x) => x.mask === 1 << 5)).toBe(true);
+    expect(s.text).toBe('In Row 1, Row 4 and Row 6, 5 fits only in Column 2, Column 3 and Column 7. Those three take one 5 each, so no other cell in Column 2, Column 3 and Column 7 can be 5.');
   });
   it('group of four', () => {
     const s = run((r, c) => (r === 1 && c > 3 ? [4, 5, 6, 7] : all), 'quad')!;

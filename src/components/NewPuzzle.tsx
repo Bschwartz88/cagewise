@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { GridSize, Level } from '../engine/types';
 
 const levels: [Level, string, string][] = [
-  ['medium', 'Medium', 'Cage claims and pencil pairs'],
-  ['hard', 'Hard', 'Adds triples and line claims'],
-  ['expert', 'Expert', 'Adds X-wings and row totals'],
+  ['medium', 'Medium', 'Triples and line claims'],
+  ['hard', 'Hard', 'Adds X-wings and row totals'],
+  ['expert', 'Expert', 'Tests cages against each other'],
 ];
 
 interface Props { open: boolean; n: GridSize; level: Level; replacing: boolean; /** No game yet: the dialog opens the visit. */ first?: boolean; usual: { n: GridSize; level: Level } | null; onClose: () => void; onStart: (n: GridSize, level: Level, makeUsual: boolean) => void }

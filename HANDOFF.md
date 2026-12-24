@@ -2,10 +2,19 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
+## 23 Dec 2026, Claude Code: a harder Expert, the other levels moved down, not published
+- State: committed locally, not pushed; pushing publishes the site, so ask first. 83 unit and 58 browser tests pass.
+- Why: the owner found Expert too easy. Measured, an old expert puzzle needed about 2 advanced steps out of 95 (7x7) to 172 (9x9).
+- Now: Medium is the old Hard, Hard is the old Expert, and the old Medium is gone. Expert needs the line tests in `src/engine/tests.ts` (moved from `src/coach`) or a swordfish at least 3 times, and 6 advanced steps in all; about 8 is typical. `NEEDS` in `src/generator/generate.ts` sets this.
+- How: `harden` starts from an easier grid and joins cages or makes clues vaguer, keeping a change only if logic still finishes the grid. Still no search and no guessing.
+- Speed on the owner's PC: about 0.5 seconds for 7x7 and 8x8, 0.8 for 9x9; 3.2 at worst in 86. With `NEEDS` at 4 and 8 it took about three times as long. Not measured on a physical iPhone.
+- To know: most of the hard steps are one kind, a cage tested against its neighbour. Saved defaults keep their name, so they now give a harder puzzle. Solved games keep their old level name, so old and new rows in the CSV don't compare; "Hardest technique" does.
+- `test/expert.test.ts` holds the slow expert tests, so they run beside the others.
+
 ## 23 Dec 2026, Claude Code: each digit of a cell tried against its row, not published
 - State: committed locally, not pushed; pushing publishes the site, so ask first. 79 unit and 58 browser tests pass; the owner's third board is a test in both.
 - Why: the coach leaned toward 7 in R2C1. Row 2 left 10 for R2C1, R2C6 and R2C7, and the row test accepted {1, 2} for the last two although neither could be 1. It checked which digits were free, not what those cells could hold.
-- Now: `cellCases` and `cellRule` in `src/coach/tests.ts` try each digit of one cell with the real candidates of the line's other open cells (up to four cells, four digits each). The cell's panel tells the proof (`src/coach/cell.ts`); the cage's text then gives only the result. A proof told once is no longer repeated in the same text.
+- Now: `cellCases` and `cellRule` in `src/engine/tests.ts` try each digit of one cell with the real candidates of the line's other open cells (up to four cells, four digits each). The cell's panel tells the proof (`src/coach/cell.ts`); the cage's text then gives only the result. A proof told once is no longer repeated in the same text.
 - Checked with a throwaway probe: no true solution ruled out in 5,307 cages on the three sizes. Cages settled on an empty board did not change (7x7 139, 8x8 130, 9x9 103, on 24 puzzles each).
 - By design: the coach looks a fixed distance, so on the owner's board R2C6 and R2C7 settle only after the 1 is placed.
 - Known: the longest proof seen grew from 1,275 to 1,514 characters (measured before the repeats were cut). The test uses hard math only, not pencil marks.
@@ -14,7 +23,7 @@ Newest section first. Write each section for an AI that has never seen this proj
 - State: everything is live. The published code is `d0acb38`; its workflow passed, and `scripts/live.mjs` passed on the live site in Chrome and a simulated iPhone. Later commits are notes only and not pushed. Pushing them republishes the site, so ask first.
 - What the owner wants from the coach: a proof a person can follow. Name the few options, try each, say which fails and why. When they send a screenshot of a confusing text, turn that board into a test first. Two are in `test/review.test.ts`: "works a column through case by case" and "tries each option of a cage against the row total".
 - An old screenshot can show old wording: the app keeps an offline copy until it is closed and reopened. "Row and column totals" in the coach means a version from 23 Dec 2026 or later.
-- Where the wording lives: `story`, `ruling` and `whyNoCombo` in `src/coach/facts.ts`; the tests in `src/coach/tests.ts`; wider totals in `totalText` in `src/engine/totals.ts`.
+- Where the wording lives: `story`, `ruling` and `whyNoCombo` in `src/coach/facts.ts`; the tests in `src/engine/tests.ts`; wider totals in `totalText` in `src/engine/totals.ts`.
 - Order matters: `hardFacts` adds the easiest proof first (options tried in a line, line budgets, wider totals, neighbours), and `story` drops the later ones it can do without. Put a new test where a person would try it.
 - After any change to coach math, check two things on 7x7, 8x8 and 9x9: no cage loses its true solution, and the number of cages settled on an empty board barely moves. The test suite covers the first on one puzzle per size. The wider probe was a throwaway script and is not in the repo.
 - The owner asked whether this needs an LLM. It doesn't: the cases are few and complete, so code is exact and works offline.
@@ -24,14 +33,14 @@ Newest section first. Write each section for an AI that has never seen this proj
 ## 23 Dec 2026, Claude Code: each option tried against the row total, published
 - State: published. 78 unit and 57 browser tests pass; the owner's second board is a test in both.
 - Why: three cages were open in Row 1, and the coach only worked with two, so it fell back on "Columns 1 and 2 add up to 56". The owner's test: 3÷ is {1, 3} or {2, 6}; {1, 3} leaves 14 for two cells, which is impossible.
-- Now: `lineCases` and `caseRule` in `src/coach/tests.ts` try up to four sets of one cage in a line, with any number of other cages open, and say what each leaves. "Row and column totals" shows the test for a line when it settles something.
+- Now: `lineCases` and `caseRule` in `src/engine/tests.ts` try up to four sets of one cage in a line, with any number of other cages open, and say what each leaves. "Row and column totals" shows the test for a line when it settles something.
 - Checked: no true digit ruled out in 3,725 cages on the three sizes. Cages settled on an empty board: 7x7 50 to 51, 8x8 48 to 48, 9x9 51 to 55.
 - Known: sums over two or three rows are still used when no single line gives the proof, about 15% less often than before.
 
 ## 23 Dec 2026, Claude Code: more tests in the coach, published
 - State: published. 77 unit and 56 browser tests pass.
 - Why: the owner asked for the same reasoning on all sizes, and for bent cages: a 12+ with a 6 below leaves 6 for the two cells on top, which feeds the row's 28.
-- Now: `src/coach/tests.ts` has three tests (cage remainder, line budget, neighbouring cage). The coach shows "Row and column totals" for the selected cell. Tapping a crossed-out combination says why it is out. The useful step can narrow a cage when nothing can be placed.
+- Now: `src/engine/tests.ts` has three tests (cage remainder, line budget, neighbouring cage). The coach shows "Row and column totals" for the selected cell. Tapping a crossed-out combination says why it is out. The useful step can narrow a cage when nothing can be placed.
 - Checked: no true digit ruled out in 9,774 cages (7x7, 8x8, 9x9). Guess warnings fell from 97 to 84 of 1,315 cages on 7x7. Cages settled on an empty board: 62 before, 65 after, so it doesn't play the game for the owner.
 - Known: a reason that rests on several other cages can still run past 1,000 characters. The solver and the levels don't use the neighbour test.
 

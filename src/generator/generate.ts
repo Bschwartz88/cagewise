@@ -1,19 +1,19 @@
 import { count } from '../engine/bits';
-import { solveLogic, startMasks, type Tier } from '../engine/logic';
+import { solveLogic, startMasks, type LogicResult, type Technique, type Tier } from '../engine/logic';
 import { colOf, rowOf } from '../engine/lines';
 import { arrangements, satisfies } from '../engine/tuples';
 import type { Cage, Cell, GridSize, Level, Op, Puzzle } from '../engine/types';
 import { latinSquare } from './latin';
 import { int, pick, rng, type Rng, shuffle, weighted } from './random';
 
-const tierOf: Record<Level, Tier> = { medium: 2, hard: 3, expert: 4 };
+const tierOf: Record<Level, Tier> = { medium: 3, hard: 4, expert: 5 };
 /** How often each cage size is aimed for, by level. */
 const sizes: Record<Level, [number, number][]> = {
-  medium: [[1, 0.5], [2, 10], [3, 8], [4, 2]],
-  hard: [[1, 0.3], [2, 8], [3, 9], [4, 4]],
-  expert: [[1, 0.2], [2, 7], [3, 9], [4, 5]],
+  medium: [[1, 0.3], [2, 8], [3, 9], [4, 4]],
+  hard: [[1, 0.2], [2, 7], [3, 9], [4, 5]],
+  expert: [[1, 0.1], [2, 6], [3, 9], [4, 6]],
 };
-const singlesAllowed: Record<Level, number> = { medium: 4, hard: 3, expert: 2 };
+const singlesAllowed: Record<Level, number> = { medium: 3, hard: 2, expert: 1 };
 
 const neighbours = (n: number, c: Cell): Cell[] => {
   const [r, k] = [rowOf(n, c), colOf(n, c)];
@@ -88,6 +88,46 @@ const number = (n: number, cages: Cage[]): Cage[] => {
   return [...cages].sort((a, b) => a.cells[0] - b.cells[0]).map((c, id) => ({ ...c, id }));
 };
 
+/** What an expert puzzle must ask for: line tests or a swordfish, more than once, and advanced steps overall. */
+const TOP: Technique[] = ['neighbor', 'line-test', 'cell-test', 'swordfish'];
+const ADVANCED: Technique[] = [...TOP, 'quad', 'hidden-triple', 'x-wing', 'total'];
+export const NEEDS = { top: 3, advanced: 6 };
+export const tally = (uses: LogicResult['uses']) => {
+  const sum = (ts: Technique[]) => ts.reduce((x, t) => x + (uses[t] ?? 0), 0);
+  return { top: sum(TOP), advanced: sum(ADVANCED) };
+};
+
+/**
+ * Makes a finished grid harder one change at a time: join two cages or give one a vaguer clue. A change stays only
+ * if logic still finishes the grid, so there is still exactly one solution. Null when it runs out of tries.
+ */
+function harden(n: GridSize, start: Cage[], solution: number[], blank: number[], r: Rng): Cage[] | null {
+  let cages = start;
+  const open = (c: Cage) => arrangements(n, c).length;
+  for (let tries = 0; tries < 80; tries++) {
+    const a = pick(r, cages);
+    const small = cages.filter((c) => c !== a && c.cells.length + a.cells.length <= 4 && c.cells.some((x) => a.cells.some((y) => neighbours(n, y).includes(x))));
+    let next: Cage[];
+    if (small.length && r() < 0.6) {
+      const b = pick(r, small);
+      next = [...cages.filter((c) => c !== a && c !== b), clue([...a.cells, ...b.cells], solution, r)];
+    } else {
+      if (a.cells.length < 2) continue;
+      const vague = clue(a.cells, solution, r, a.op);
+      if (open(vague) <= open(a)) continue;
+      next = [...cages.filter((c) => c !== a), vague];
+    }
+    // Numbered first, because the order of the cages decides which of two possible steps is taken and counted.
+    next = number(n, next);
+    const { solved, uses } = solveLogic({ n, cages: next }, blank, 5);
+    if (!solved) continue;
+    cages = next;
+    const t = tally(uses);
+    if (t.top >= NEEDS.top && t.advanced >= NEEDS.advanced && !solveLogic({ n, cages }, blank, 4).solved) return cages;
+  }
+  return null;
+}
+
 /** Draws cages, then rewrites the clues where logic stalls until the grid can be finished by proof. */
 function attempt(n: GridSize, level: Level, r: Rng): Omit<Puzzle, 'id'> | null {
   const solution = latinSquare(n, r);
@@ -95,7 +135,12 @@ function attempt(n: GridSize, level: Level, r: Rng): Omit<Puzzle, 'id'> | null {
   const blank = startMasks(n, Array(n * n).fill(0));
   const limit = singlesAllowed[level] + 2;
   for (let fix = 0; fix < 60; fix++) {
-    const { solved, masks } = solveLogic({ n, cages }, blank, tierOf[level]);
+    // An expert grid is first made to work with simpler steps, which is quick, and hardened from there.
+    const { solved, masks } = solveLogic({ n, cages }, blank, level === 'expert' ? 3 : tierOf[level]);
+    if (solved && level === 'expert') {
+      const hard = harden(n, cages, solution, blank, r);
+      return hard && { n, level, solution, cages: number(n, hard) };
+    }
     if (solved) {
       if (solveLogic({ n, cages }, blank, (tierOf[level] - 1) as Tier).solved) return null;
       return { n, level, solution, cages: number(n, cages) };

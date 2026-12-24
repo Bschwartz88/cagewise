@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { solveLogic, startMasks } from '../src/engine/logic';
+import { ALL, solveLogic, startMasks } from '../src/engine/logic';
 import { lineCells } from '../src/engine/lines';
 import { satisfies } from '../src/engine/tuples';
-import { generatePuzzle } from '../src/generator/generate';
+import { generatePuzzle, NEEDS, tally } from '../src/generator/generate';
 import { latinSquare } from '../src/generator/latin';
 import { rng } from '../src/generator/random';
 import { countSolutions, gridOf } from './helpers';
@@ -34,11 +34,15 @@ for (const n of [7, 8, 9] as const)
             for (const x of seen) for (const y of c.cells) if (!seen.includes(y) && (Math.abs(x - y) === n || (Math.abs(x - y) === 1 && Math.floor(x / n) === Math.floor(y / n)))) seen.push(y);
             expect(seen).toHaveLength(c.cells.length);
           }
-          const done = solveLogic(p, startMasks(n, Array(n * n).fill(0)), 4);
+          const done = solveLogic(p, startMasks(n, Array(n * n).fill(0)), ALL);
           // Each level needs something the one below doesn't have.
-          expect(solveLogic(p, startMasks(n, Array(n * n).fill(0)), level === 'medium' ? 1 : level === 'hard' ? 2 : 3).solved).toBe(false);
+          expect(solveLogic(p, startMasks(n, Array(n * n).fill(0)), level === 'medium' ? 2 : level === 'hard' ? 3 : 4).solved).toBe(false);
           expect(done.solved).toBe(true);
           expect(done.masks.map((m) => 31 - Math.clz32(m))).toEqual(p.solution);
+          if (level === 'expert') {
+            expect(tally(done.uses).top).toBeGreaterThanOrEqual(NEEDS.top);
+            expect(tally(done.uses).advanced).toBeGreaterThanOrEqual(NEEDS.advanced);
+          }
           expect(countSolutions(p)).toBe(1);
         }
       });

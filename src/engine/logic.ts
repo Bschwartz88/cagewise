@@ -1,5 +1,6 @@
 import { bit, count, digits, fullMask, has } from './bits';
 import { cageLabel, cellName, colOf, lineCells, lineName, linesOf, peers, rowOf } from './lines';
+import { budget, budgetRule, caseRule, cellRule, neighborRule } from './tests';
 import { totals, totalText } from './totals';
 import { arrangements } from './tuples';
 import type { Cage, Cell, Grid } from './types';
@@ -8,10 +9,10 @@ import type { Cage, Cell, Grid } from './types';
  * Solves by proof only: every step removes digits that cannot be right. There is no guessing and no
  * search, so when it finishes a grid, that grid has exactly one solution.
  */
-export type Technique = 'placed' | 'cage' | 'hidden-single' | 'claim' | 'pair' | 'triple' | 'hidden-pair' | 'line-claim' | 'quad' | 'hidden-triple' | 'x-wing' | 'total' | 'neighbor';
-export type Tier = 1 | 2 | 3 | 4;
+export type Technique = 'placed' | 'cage' | 'hidden-single' | 'claim' | 'pair' | 'triple' | 'hidden-pair' | 'line-claim' | 'quad' | 'hidden-triple' | 'x-wing' | 'total' | 'neighbor' | 'line-test' | 'cell-test' | 'swordfish';
+export type Tier = 1 | 2 | 3 | 4 | 5;
 /** Every technique there is. */
-export const ALL: Tier = 4;
+export const ALL: Tier = 5;
 
 export interface Step {
   technique: Technique;
@@ -27,6 +28,8 @@ export interface LogicResult {
   contradiction: boolean;
   masks: number[];
   steps: Step[];
+  /** How often each technique got somewhere. Counted with or without `log`. */
+  uses: Partial<Record<Technique, number>>;
 }
 
 const list = (ds: number[]) => `{${ds.join(', ')}}`;
@@ -49,6 +52,7 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
   const { n, cages } = grid;
   const masks = [...start];
   const steps: Step[] = [];
+  const uses: LogicResult['uses'] = {};
   const spread = new Uint8Array(n * n); // cells whose single digit was already removed from its lines
   const options = cages.map((c) => arrangements(n, c));
   let contradiction = false;
@@ -62,6 +66,7 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
       if (!masks[cell]) contradiction = true;
       removed.push({ cell, mask: gone });
     }
+    if (removed.length) uses[technique] = (uses[technique] ?? 0) + 1;
     if (removed.length && log) steps.push({ technique, because, cage, removed, text: text() });
     return removed.length > 0;
   };
@@ -170,6 +175,57 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
       return any;
     });
 
+  /** Three lines that hold a digit in the same three places only. */
+  const swordfish = () => {
+    for (const side of [0, n])
+      for (let d = 1; d <= n; d++) {
+        const rows = Array.from({ length: n }, (_, i) => side + i)
+          .map((line) => ({ line, at: lineCells(n, line).reduce((m, c, i) => (has(masks[c], d) ? m | bit(i) : m), 0) }))
+          .filter((x) => count(x.at) === 2 || count(x.at) === 3);
+        for (const [i, p] of rows.entries()) for (const [j, q] of rows.entries()) for (const [k, s] of rows.entries()) {
+          const at = p.at | q.at | s.at;
+          if (i >= j || j >= k || count(at) !== 3) continue;
+          const places = Array.from({ length: n }, (_, x) => x).filter((x) => has(at, x));
+          const across = places.map((x) => n - side + x);
+          const own = [p, q, s].map((x) => x.line);
+          const corners = own.flatMap((l) => places.map((x) => lineCells(n, l)[x]));
+          const cuts = across.flatMap((l) => lineCells(n, l)).filter((c) => !corners.includes(c)).map((c): [Cell, number] => [c, bit(d)]);
+          const names = joinWords(across.map((l) => lineName(n, l)));
+          if (apply('swordfish', corners.filter((c) => has(masks[c], d)), cuts, () => `In ${joinWords(own.map((l) => lineName(n, l)))}, ${d} fits only in ${names}. Those three take one ${d} each, so no other cell in ${names} can be ${d}.`)) return true;
+        }
+      }
+    return false;
+  };
+
+  /** The tests a person runs on one line, easiest first. One result at a time, so simpler techniques follow it up. */
+  const lineTests = () => {
+    const values = masks.map((m) => (count(m) === 1 ? digits(m)[0] : 0));
+    const cut = (technique: Technique, i: number, rule: { cells: Cell[]; keep: (a: readonly number[]) => boolean; text: string } | null) => {
+      if (!rule) return false;
+      const fits = options[i].filter(rule.keep);
+      if (fits.length === options[i].length) return false;
+      options[i] = fits;
+      const { cells } = cages[i];
+      return apply(technique, [...new Set([...rule.cells, ...cells])], cells.map((c, k): [Cell, number] => [c, ~fits.reduce((m, a) => m | bit(a[k]), 0)]),
+        () => rule.text.replace('the placed digits take', 'the settled digits take'), cages[i]);
+    };
+    const near = Array.from({ length: 2 * n }, (_, line) => {
+      const row = lineCells(n, line);
+      return { line, ids: cages.flatMap((c, i) => (c.cells.some((x) => !values[x] && row.includes(x)) ? [i] : [])) };
+    });
+    for (const { line, ids } of near) for (const i of ids) for (const j of ids)
+      if (i !== j && cut('neighbor', i, neighborRule(n, cages, options, values, line, i, j))) return true;
+    for (const { line, ids } of near) for (const i of ids) {
+      if (cut('line-test', i, budgetRule(n, cages, options, values, line, i))) return true;
+      for (const j of ids) if (cut('line-test', i, caseRule(n, cages, options, values, line, i, j))) return true;
+    }
+    for (const { line, ids } of near) {
+      const b = budget(n, cages, options, values, line);
+      if (b) for (const i of ids) for (const lead of b.cells) if (cut('cell-test', i, cellRule(n, cages, options, values, line, b, i, lead))) return true;
+    }
+    return false;
+  };
+
   const xWing = () => {
     let any = false;
     for (const side of [0, n])
@@ -230,9 +286,10 @@ export function solveLogic(grid: Grid, start: readonly number[], tier: Tier, log
   if (tier >= 2) ladder.push(claim, () => naked(2));
   if (tier >= 3) ladder.push(() => naked(3), hiddenPair, lineClaim);
   if (tier >= 4) ladder.push(() => naked(4), hiddenTriple, xWing, total);
+  if (tier >= 5) ladder.push(lineTests, swordfish);
   for (let i = 0; i < ladder.length && !contradiction; ) i = ladder[i]() ? 0 : i + 1;
 
-  return { solved: !contradiction && masks.every((m) => count(m) === 1), contradiction, masks, steps };
+  return { solved: !contradiction && masks.every((m) => count(m) === 1), contradiction, masks, steps, uses };
 }
 
 /** Digits a cage uses inside a line whichever of `fits` is right. */

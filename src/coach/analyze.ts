@@ -3,7 +3,7 @@ import { aligned, cageLabel, cellName, lineCells, lineName, linesOf, peers } fro
 import { joinWords, nakedSubsets } from '../engine/logic';
 import { arrangements, distinctCombos } from '../engine/tuples';
 import type { Board, Cage, Cell, Grid } from '../engine/types';
-import { remainder } from './tests';
+import { remainder } from '../engine/tests';
 import { claimLine, type Facts, hardFacts, hardMasks, isBent, story, unionAt, waysLeft } from './facts';
 
 export type Verdict =
