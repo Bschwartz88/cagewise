@@ -2,9 +2,9 @@
 
 - Name: Cagewise
 - Status: testing
-- Purpose: Number-cage puzzles from 7x7 to 9x9 for Chrome and iPhone, with a coach that shows the odds and warns when a move is a guess.
+- Purpose: Number-cage puzzles from 7x7 to 9x9 for Chrome and iPhone, with a coach that proves each move and warns when one is a guess. A Claude skill explains the proofs in plain words.
 - Built with: Claude Code, 22 Dec 2026
-- Last updated: 23 Dec 2026, Claude Code, levels moved down one and a harder Expert added (not published); coach tests a cell's digits against its row or column (not published)
+- Last updated: 25 Dec 2026, Claude Code, whole-cage odds removed; Claude skill that explains the coach in plain words, with a guide; all published
 - Runtime: node
 - Environment: node_modules (plus a private WebKit for tests in .browsers)
 - Start: _Launchers\Cagewise.bat (opens the published site in Chrome); on the iPhone, the same GitHub Pages address
