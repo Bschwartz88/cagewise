@@ -3,11 +3,11 @@
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
 ## 25 Dec 2026, Claude Code: Claude explains the coach, whole-cage odds gone, published. Start here
-- State: everything is live. The published code is `1120317`; its workflow passed, and `scripts/live.mjs` passed on the live site in Chrome and a simulated iPhone. 83 unit and 61 browser tests pass. This push also published the harder levels and the cell test from 23 Dec. Any later commit is notes only and not pushed.
+- State: everything is live. The published code is `1120317`; its workflow passed, and `scripts/live.mjs` passed on the live site in Chrome and a simulated iPhone. 83 unit and 61 browser tests pass. This push also published the harder levels and the cell test from 23 Dec. Later commits change only the guide and these notes.
 - Why: the owner wants the coach's reasoning in plain language, not a series of equations. The focus is desktop Chrome; mobile comes later.
 - Removed at the owner's request: "Odds for the whole cage", the "leans toward" verdict and "Pencil-mark odds". Cages that used to lean now show the guess warning. "Odds for each cell" stays.
 - New: the skill `.agents/skills/cagewise-coach` (`SKILL.md`, `read-board.js`, `patterns.md`, `examples.md`). Claude reads the board and the coach's proof from the Chrome tab and explains the deciding idea. The player's guide is `docs/COACH-GUIDE.md`. The design and research are in `docs/DESIGN.md`, "Claude as the explainer".
-- The guide was rewritten the same day as numbered steps, at the owner's request (committed, not pushed). Its Chrome steps are untested, as below.
+- The guide was rewritten the same day as numbered steps, at the owner's request. Its Chrome steps are untested, as below.
 - Checked: fresh Claude Code sessions found the skill and used it on three pasted questions (a proof, a hint, a guess warning); each claim in the answers was checked against its board. The numbers in `patterns.md` and `examples.md` were checked by a throwaway brute-force script. `e2e/desktop-reader.spec.ts` checks the board reader.
 - **Not tested: the skill in the owner's own Chrome.** The Claude extension wasn't connected on 25 Dec 2026. First thing to do next: connect it (`/chrome`), type `/cagewise-coach open a game for me`, and ask about a proof. Check that Claude can run `read-board.js` there, and whether a tab the owner opened can be moved into Claude's tab group, as the guide says.
 - Then: the owner judges the explanations. Add the good ones to `examples.md`, and turn what goes wrong into a rule with its reason.
