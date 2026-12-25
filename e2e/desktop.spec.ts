@@ -112,6 +112,22 @@ test('hovering a percentage shows the working, and a click keeps it', async ({ p
   await expect(card).toHaveCount(0);
 });
 
+test('the coach gives odds for cells only, never for a cage', async ({ page }) => {
+  await open(page, p);
+  for (const c of p.cages.filter((x) => x.cells.length > 1)) {
+    await cell(page, c.cells[0]).click();
+    await expect(page.locator('.coach h2')).toContainText(`${c.target}`);
+    await expect(page.locator('.coach')).not.toContainText(/whole cage|Pencil-mark odds|leans toward/);
+    await expect(page.getByRole('region', { name: 'The whole cage' })).not.toContainText('%');
+  }
+  await expect(page.getByRole('heading', { name: 'Odds for each cell' })).toBeVisible();
+});
+
+test('every cell names its cage, so a reader can tell two cages with one label apart', async ({ page }) => {
+  await open(page, p);
+  for (const c of p.cages) await expect(page.locator(`[data-cage="${c.id}"]`)).toHaveCount(c.cells.length);
+});
+
 test('a step highlight can be cleared, and the coach can be hidden for good', async ({ page }) => {
   await open(page, p);
   await page.getByRole('button', { name: 'Show a useful step' }).click();
@@ -206,7 +222,7 @@ test('the coach explains notes that cannot be right', async ({ page }) => {
   await expect(why).toContainText('6 in R3C5. Needs 2 in R4C5 (ruled out above).');
   await why.getByRole('button', { name: /Why can't R4C5 be/ }).click();
   await expect(why).toContainText('Row 4 already has a 3, at R4C6.');
-  await expect(page.getByText('1 is somewhere in this cage 50% of the time, but in the R4C5 cell itself never.')).toBeVisible();
+  await expect(page.getByText('it means one of its cells is a 7, not that this cell is.')).toBeVisible();
   await page.screenshot({ path: '.taste-skill/shots/desktop-whynot.png' });
   await page.getByRole('button', { name: 'Clear cage notes' }).click();
   await expect(why).not.toContainText('Notes to cross off');

@@ -79,7 +79,7 @@ export const BoardView = memo(function BoardView({ game, bad, hint, won, onPick,
               bad.cells.has(i) ? 'repeats in its line' : '', wrong.includes(i) ? 'wrong' : '',
             ].filter(Boolean).join(', ');
             return (
-              <button key={i} type="button" role="gridcell" data-cell={i} className={`cell ${state}`} aria-label={label} aria-selected={i === selected || extra.includes(i)} tabIndex={i === selected ? 0 : -1} onClick={(e) => pick(i, e.shiftKey, e.detail > 0)}
+              <button key={i} type="button" role="gridcell" data-cell={i} data-cage={cage.id} className={`cell ${state}`} aria-label={label} aria-selected={i === selected || extra.includes(i)} tabIndex={i === selected ? 0 : -1} onClick={(e) => pick(i, e.shiftKey, e.detail > 0)}
                 style={won ? { '--wait': `${(Math.abs(r - Math.floor(selected / n)) + Math.abs(k - (selected % n))) * 70}ms` } as CSSProperties : undefined}>
                 {first && <span className={`target ${bad.cages.has(cage.id) ? 'is-bad' : ''}`}>{cageLabel(cage)}</span>}
                 {v ? <span className="digit">{v}</span> : ds.length > 0 && (

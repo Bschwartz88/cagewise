@@ -5,7 +5,7 @@
   --border: #e3e6e9; --control: #cfd4da; --hair: #d0d5da;
   --text: #1a1a1a; --muted: #565c63; --wall: #1a1a1a;
   --primary: #1a1a1a; --on-primary: #ffffff;
-  --accent: #1d5fbf; --bar: #1d5fbf; --bar-track: #e9ecef;
+  --accent: #1d5fbf;
   --cage: #dbe7f8; --line: #f1f4f8; --pick: #a9c8f2; --hint: #fbe3a4;
   --good: #247b50; --bad: #c4242a;
   --sure-bg: #dff3e6; --sure-ink: #0d4a29; --if-bg: #dbe7f8; --if-ink: #123f80;
@@ -17,7 +17,7 @@
   --border: #2e2e2e; --control: #4a4a4a; --hair: #3c3c3c;
   --text: #f4f4f4; --muted: #b0b0b0; --wall: #d6d6d6;
   --primary: #f4f4f4; --on-primary: #111111;
-  --accent: #6ea8f7; --bar: #6ea8f7; --bar-track: #2c2c2c;
+  --accent: #6ea8f7;
   --cage: #203149; --line: #202225; --pick: #35588a; --hint: #5a4713;
   --good: #4cc786; --bad: #ff7b80;
   --sure-bg: #16301f; --sure-ink: #7fdca5; --if-bg: #1c2f4a; --if-ink: #a3c8fb;
@@ -131,9 +131,6 @@
   .coach h3 { @apply pb-2; font-size: 15px; font-weight: 600; }
   .row-head { @apply flex items-baseline justify-between gap-3; }
   .key { @apply flex shrink-0 gap-3 whitespace-nowrap; font-size: 13px; color: var(--muted); }
-  .key span { @apply inline-flex items-center gap-1.5; }
-  .k-hard { width: 2px; height: 12px; background: var(--text); }
-  .k-notes { width: 12px; height: 8px; background: var(--bar); }
   .step { background: var(--hint); border-radius: 8px; padding: 12px 14px; }
   .step h3 { padding-bottom: 2px; }
   .step .btn { margin-top: 10px; background: transparent; border-color: currentColor; }
@@ -166,17 +163,6 @@
   .tone-open .tag { background: var(--open-bg); color: var(--open-ink); }
   .tone-bad .tag { background: var(--bad-bg); color: var(--bad-ink); }
 
-  .odds { margin: 0 -8px; }
-  .odds button { @apply grid w-full items-center gap-3 text-left; grid-template-columns: 14px minmax(0, 1fr) 58px 50px; height: 30px; padding: 0 8px; border-radius: 6px; }
-  .odds button:hover, .odds .on button { background: var(--raised); }
-  .odds b { font-size: 16px; font-weight: 600; }
-  .track { @apply relative block; height: 10px; background: var(--bar-track); }
-  .fill { @apply absolute inset-y-0 left-0; background: var(--bar); }
-  .tick { @apply absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); }
-  .hits { @apply text-right; font-size: 13px; color: var(--muted); }
-  .pct { @apply text-right; font-size: 14px; font-weight: 550; }
-  .odds .zero b, .odds .zero .pct { color: var(--muted); font-weight: 400; }
-
   .shape { @apply grid w-max; grid-auto-columns: 92px; grid-auto-rows: minmax(92px, auto); padding: 1px; }
   .shape-cell { margin: -1px; border: 2px solid var(--wall); padding: 6px 8px; background: var(--surface); }
   .shape-name { font-size: 12px; color: var(--muted); }
@@ -196,7 +182,6 @@
   .combos button { padding: 3px 9px; font: inherit; letter-spacing: inherit; color: inherit; text-decoration: inherit; cursor: pointer; }
   .combos button[aria-expanded='true'] { outline: 2px solid var(--accent); border-radius: 4px; }
   .combo-why { margin-top: 8px; }
-  .combos .on { outline: 2px solid var(--accent); outline-offset: -1px; }
   .link { @apply pt-2 underline; font-size: 14px; }
   .reasons { @apply flex flex-col gap-2; }
   /* Proofs come one step to a line. */
@@ -264,7 +249,6 @@
     .pad button { height: clamp(44px, 6.4dvh, 58px); }
     .key-digit { font-size: 24px; }
     .key-digit.as-note { font-size: 17px; }
-    .odds button { height: 36px; }
     .btn { height: 40px; }
     .coach-head { gap: 8px; }
     .coach h2 span { white-space: normal; }

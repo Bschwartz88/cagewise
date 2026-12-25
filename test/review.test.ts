@@ -18,7 +18,8 @@ import { at, boardOf, gridOf } from './helpers';
 const p9 = generatePuzzle(9, 'medium', 2);
 
 type A = ReturnType<typeof analyzeCage>;
-const odds = (a: A, d: number) => a.odds.find((o) => o.digit === d)!;
+/** The chance the coach gives a digit in the cage's k-th cell. */
+const odds = (a: A, k: number, d: number) => a.cells[k].odds.find((o) => o.digit === d)?.p ?? 0;
 type C = [Op, number, ...[number, number][]];
 
 describe('hard math reaches further, by proof only', () => {
@@ -214,14 +215,14 @@ describe('pencil marks', () => {
     const g = gridOf(9, ['+', 9, [1, 1], [1, 2]]); // 18 27 36 45
     const a = analyzeCage(g, boardOf(9, [], [[1, 5, [2, 7]]]), 0);
     expect(a.notesCombos).toEqual([[1, 8], [3, 6], [4, 5]]);
-    expect(odds(a, 2).leaning).toBe(0);
+    expect([odds(a, 0, 2), odds(a, 1, 2)]).toEqual([0, 0]);
     expect(a.fromNotes.join()).toContain('R1C5 is noted {2, 7} and must keep a digit');
   });
   it('one noted cell counts once, for the share of its digits left free', () => {
     const a = analyzeCage(gridOf(9, ['+', 9, [1, 1], [1, 2]]), boardOf(9, [], [[1, 5, [2, 7, 8]]]), 0);
-    expect(odds(a, 2).leaning).toBeCloseTo((1 / 3) / (2 / 3 + 1 / 3 + 1 + 1)); // {2, 7} leaves 1 of 3, {1, 8} leaves 2 of 3
-    const why = explain(9, a, 2);
-    expect(why.lines[0]).toBe(`Hard math: 2/8 (25%) → Weighted: 0.667 / 6.000 = ${percent(odds(a, 2).leaning)}.`);
+    expect(odds(a, 0, 2)).toBeCloseTo((1 / 3) / (2 * (2 / 3 + 1 / 3 + 1 + 1))); // {2, 7} leaves 1 of 3, {1, 8} leaves 2 of 3
+    const why = explain(9, a, 2, 0);
+    expect(why.lines[0]).toBe(`Hard math: 1/8 (12.5%) → Weighted: 0.333 / 6.000 = ${percent(odds(a, 0, 2))}.`);
     expect(why.lines[1]).toContain('×1/3 (R1C5 {2, 7, 8}) = 0.333.');
   });
   it('a pair with one cell in the cage and one outside clears the other cage cells', () => {

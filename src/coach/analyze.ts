@@ -13,19 +13,7 @@ export type Verdict =
   | 'digits' // certain digits, order open
   | 'forced-notes' | 'digits-notes' // the same, if the notes are right
   | 'notes-clash' // the notes can't all be right
-  | 'lean' // a clear favourite, not proof
   | 'guess';
-
-export interface DigitOdds {
-  digit: number;
-  /** Arrangements that fit hard math and use the digit in an open cell. */
-  hits: number;
-  hard: number;
-  /** The same count among the arrangements the notes allow. */
-  liveHits: number;
-  /** The share once pencil marks are counted. */
-  leaning: number;
-}
 
 export interface CellOdds {
   cell: Cell;
@@ -61,23 +49,16 @@ export interface Analysis {
   allCombos: number[][];
   hardCombos: number[][];
   notesCombos: number[][];
-  /** Every arrangement hard math allows. Both odds panels are counted from this one list. */
+  /** Every arrangement hard math allows. The cell odds and their working are counted from this one list. */
   fits: Fit[];
   rivals: Rival[];
   /** Set when notes contradict each other, whatever this cage holds. */
   clash: string | null;
-  odds: DigitOdds[];
   cells: CellOdds[];
   moves: { cell: Cell; digit: number }[];
   hard: string[];
   fromNotes: string[];
-  leans: string[];
-  usesNotes: boolean;
 }
-
-/** A digit needs this share, and this gap over the rest, before the coach calls it a lean. */
-const LEAN_SHARE = 0.65;
-const LEAN_GAP = 0.15;
 
 export const braces = (ds: readonly number[]) => `{${ds.join(', ')}}`;
 export const percent = (p: number) => {
@@ -223,13 +204,6 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
   const weightOf = (a: number[]) => rivals.reduce((w, r) => w * (1 - count(taken(r, a)) / count(r.mask)), 1);
   const weighed = noteFits.map((a) => ({ a, w: weightOf(a) }));
   const total = weighed.reduce((x, y) => x + y.w, 0);
-  const uses = (a: number[], d: number) => open.some((k) => a[k] === d);
-  const odds: DigitOdds[] = Array.from({ length: n }, (_, i) => {
-    const digit = i + 1;
-    const hits = hardFits.filter((a) => uses(a, digit)).length;
-    const share = weighed.reduce((x, { a, w }) => (uses(a, digit) ? x + w : x), 0);
-    return { digit, hits, liveHits: noteFits.filter((a) => uses(a, digit)).length, hard: hardFits.length ? hits / hardFits.length : 0, leaning: total ? share / total : 0 };
-  });
   const weights = new Map(weighed.map((x) => [x.a, x.w]));
   const fitList: Fit[] = hardFits.map((a) => ({ digits: a, live: weights.has(a), weight: weights.get(a) ?? 0 }));
   const cellOdds: CellOdds[] = cells.map((cell, k) => ({
@@ -241,18 +215,7 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
       .sort((x, y) => y.p - x.p) : [],
   }));
 
-  const usesNotes = noteFits.length < hardFits.length || odds.some((o) => Math.abs(o.leaning - o.hard) > 0.0005);
-  const leans: string[] = [];
-  for (const o of odds) {
-    const against = rivals.filter((r) => has(r.mask, o.digit) && r.at.some((k) => noteFits.some((a) => a[k] === o.digit)));
-    const was = noteFits.length ? o.liveHits / noteFits.length : 0;
-    if (!against.length || Math.abs(was - o.leaning) < 0.0005) continue;
-    const top = against.reduce((a, b) => (count(b.mask) < count(a.mask) ? b : a));
-    const rest = against.length - 1;
-    leans.push(`${o.digit} (cage): ${percent(was)} → ${percent(o.leaning)}, contested by ${cellName(n, top.cell)} ${braces(digits(top.mask))}${rest ? ` and ${plural(rest, 'other cell')}` : ''}${o.leaning > was ? '. It rises because the other digits are contested more' : ''}.`);
-  }
-
-  const out = { cage, facts, allCombos, hardCombos, notesCombos, fits: fitList, rivals, clash, odds, cells: cellOdds, hard, fromNotes, leans, usesNotes };
+  const out = { cage, facts, allCombos, hardCombos, notesCombos, fits: fitList, rivals, clash, cells: cellOdds, hard, fromNotes };
   const say = (verdict: Verdict, headline: string, detail: string, moves: Analysis['moves'] = []): Analysis =>
     ({ ...out, verdict, headline: `${label} cage (${plural(cells.length, 'cell')}): ${headline}`, detail, moves });
 
@@ -286,18 +249,6 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
   const sureNotes = surelyIn(noteFits);
   if (sureNotes.length) return say('digits-notes', `needs ${joinWords(sureNotes)}`, `By your pencil marks, for the cage and not a specific cell: ${unsettled(sureNotes)}`);
 
-  // Leaders are the digits above the last clear drop, so a strong digit isn't lost behind a weaker runner-up.
-  const ranked = [...odds].sort((a, b) => b.leaning - a.leaning);
-  let lead = ranked.filter((o) => o.leaning >= LEAN_SHARE).length;
-  while (lead && ranked[lead - 1].leaning - (ranked[lead]?.leaning ?? 0) < LEAN_GAP) lead--;
-  if (lead) {
-    const leaders = ranked.slice(0, lead);
-    const evidence = usesNotes
-      ? `With your notes, ${joinWords(leaders.map((o) => `${o.digit} stands at ${percent(o.leaning)} (${percent(o.hard)} on hard math)`))}.`
-      : `Out of ${hardFits.length} valid arrangements, ${joinWords(leaders.map((o) => `${o.digit} appears in ${o.hits} (${percent(o.hard)})`))}.`;
-    return say('lean', `leans toward ${joinWords(leaders.map((o) => o.digit))}`, `${evidence} A lean isn't proof: placing ${lead > 1 ? 'one' : 'it'} now is still a guess.`);
-  }
-
   // Send the player where there is most to find: a settled cell first, then the tightest cage.
   const ways = waysLeft(grid, values);
   const promise = (line: number) => Math.min(...lineCells(n, line).filter((c) => !values[c] && !cells.includes(c))
@@ -306,5 +257,5 @@ export function analyzeCage(grid: Grid, board: Board, cageId: number): Analysis 
   const best = (side: 0 | 1) => [...new Set(open.map((k) => linesOf(n, cells[k])[side]))].filter(openIn)
     .map((line) => ({ line, ways: promise(line), open: openIn(line) })).sort((a, b) => a.ways - b.ways || a.open - b.open || a.line - b.line)[0];
   const tryLines = [best(0), best(1)].filter(Boolean).sort((a, b) => a.ways - b.ways).map((x) => lineName(n, x.line));
-  return say('guess', 'no justified move', `${notesCombos.length} combinations remain with no clear favorite. Placing now would be a guess.${tryLines.length ? ` Try ${joinWords(tryLines, 'or')} first.` : ''}`);
+  return say('guess', 'no justified move', `${notesCombos.length} combinations remain and nothing decides between them yet. Placing now would be a guess.${tryLines.length ? ` Try ${joinWords(tryLines, 'or')} first.` : ''}`);
 }

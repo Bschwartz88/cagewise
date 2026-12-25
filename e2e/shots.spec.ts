@@ -10,7 +10,7 @@ for (const theme of ['light', 'dark'])
     // Sparse play: few digits, some notes, so the odds are worth reading.
     const values = g.values!.map((v, i) => (i % 17 === 0 ? p.solution[i] : 0 * v));
     const notes = g.notes!.map((m, i) => (values[i] || i % 4 === 1 ? 0 : m));
-    const mixed = p.cages.find((c) => { const a = analyzeCage(p, { values, notes }, c.id); return a.verdict === (theme === 'light' ? 'guess' : 'lean') && a.leans.length; });
+    const mixed = p.cages.find((c) => { const a = analyzeCage(p, { values, notes }, c.id); return a.verdict === 'guess' && a.fits.some((f) => f.live && f.weight < 1); });
     const at = (s: string) => ({ path: `.taste-skill/shots/${info.project.name}-${theme}-${s}.png` });
     await open(page, p, { values, notes, selected: mixed?.cells[0] ?? 40 }, theme);
     const analyze = page.getByRole('button', { name: 'Analyze cage' });

@@ -22,12 +22,10 @@ export const unevenly = (rows: { live: boolean; weight: number }[]) => {
   return live.some((r) => Math.abs(r.weight - live[0].weight) > 0.0005);
 };
 
-/** Shows the working behind one percentage: a digit in one cell, or anywhere in the cage. */
-export function explain(n: number, a: Analysis, digit: number, cell?: Cell): Why {
-  const at = cell === undefined ? -1 : a.cage.cells.indexOf(cell);
-  const open = a.cells.flatMap((c, k) => (c.placed ? [] : [k]));
-  const isHit = (ds: number[]) => (at >= 0 ? ds[at] === digit : open.some((k) => ds[k] === digit));
-  const rows = a.fits.map((f) => ({ digits: f.digits, live: f.live, weight: f.weight, hit: isHit(f.digits) }))
+/** Shows the working behind one percentage: a digit in one cell. */
+export function explain(n: number, a: Analysis, digit: number, cell: Cell): Why {
+  const at = a.cage.cells.indexOf(cell);
+  const rows = a.fits.map((f) => ({ digits: f.digits, live: f.live, weight: f.weight, hit: f.digits[at] === digit }))
     .sort((x, y) => Number(y.hit) - Number(x.hit) || Number(y.live) - Number(x.live) || y.weight - x.weight);
   const live = rows.filter((r) => r.live);
   const hits = rows.filter((r) => r.hit).length;
@@ -50,5 +48,5 @@ export function explain(n: number, a: Analysis, digit: number, cell?: Cell): Why
       return `×${k - count(taken(x, row.digits))}/${k} (${cellName(n, x.cell)} ${braces(digits(x.mask))})`;
     }).join(' ')} = ${weightText(row.weight)}. Each × is the share of that cell's notes the row leaves free.`);
   }
-  return { title: at >= 0 ? `Why ${digit} in ${cellName(n, cell!)}` : `Why ${digit} anywhere in this cage`, answer: percent(share), lines, rows, weighted };
+  return { title: `Why ${digit} in ${cellName(n, cell)}`, answer: percent(share), lines, rows, weighted };
 }
