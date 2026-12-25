@@ -2,7 +2,15 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
-## 25 Dec 2026, Claude Code: guide's start steps fixed, not published. Start here
+## 25 Dec 2026, Claude Code: clear cell notes; the coaching skill works in Chrome. Start here
+- State: committed locally, not published. The commit below it (the guide's start steps) isn't published either. Pushing republishes the site, so ask first.
+- Changed at the owner's request: the "Clear cage notes" button is now "Clear cell notes". It empties the selected cell, or every selected cell after Shift+click. The rest of the cage keeps its notes, and Undo brings them back. Code: `wipe` with `what: 'cell'` in `src/game.ts`, button in `src/App.tsx`. "Clear all notes" and "Start over" are unchanged.
+- Checked: 83 unit and 61 browser tests pass.
+- **The skill was tested in the owner's own Chrome** on a 7×7 Expert, and the owner called it a good test. This replaces the "not tested" notes below. Chrome connected once the owner opened the profile that has the extension.
+- Seen in that test: Chrome's script tool cuts any one string at 1,000 characters, so `read-board.js` lost most of the coach's text. Returning an array of 900-character pieces worked. The file itself isn't changed yet; that is the next fix to offer.
+- Still not tested: moving a tab the owner opened into Claude's tab group.
+
+## 25 Dec 2026, Claude Code: guide's start steps fixed, not published
 - State: only `docs/COACH-GUIDE.md` and these notes changed, committed locally. Pushing republishes the site, so ask first. The section below still describes the app.
 - What went wrong: the owner typed `/cagewise-coach open a game for me` and got an error about arguments. Claude had been started in `Personal`, one folder up, and the skill is found only when Claude starts in `Cagewise`. Checked by running the command from both folders: unknown in the first, loaded in the second. The skill and its link are fine.
 - Now: the guide gives the exact `cd` command, uses `claude --chrome` (small c; `--Chrome` is refused), and has a short "If something goes wrong" part.

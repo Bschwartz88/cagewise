@@ -224,8 +224,10 @@ test('the coach explains notes that cannot be right', async ({ page }) => {
   await expect(why).toContainText('Row 4 already has a 3, at R4C6.');
   await expect(page.getByText('it means one of its cells is a 7, not that this cell is.')).toBeVisible();
   await page.screenshot({ path: '.taste-skill/shots/desktop-whynot.png' });
-  await page.getByRole('button', { name: 'Clear cage notes' }).click();
-  await expect(why).not.toContainText('Notes to cross off');
+  await page.getByRole('button', { name: 'Clear cell notes' }).click();
+  await expect(cell(page, 25)).not.toHaveAccessibleName(/notes/);
+  await expect(cell(page, 18)).toHaveAccessibleName(/notes/); // the rest of the cage keeps its notes
+  await expect(page.getByRole('button', { name: 'Clear cell notes' })).toBeDisabled();
   await page.getByRole('button', { name: 'Start over' }).click();
   await expect(page.getByText('0 of 49 placed')).toBeVisible();
   await page.keyboard.press('Control+z');

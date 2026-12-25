@@ -195,7 +195,7 @@ export default function App() {
   // Notes under a placed digit don't show, so they don't count here.
   const shown = (x: number) => !!game.notes[x] && !game.values[x];
   const noted = game.notes.some((_, x) => shown(x));
-  const cageNoted = puzzle.cages.some((c) => c.cells.some(shown) && [game.selected, ...game.extra].some((x) => c.cells.includes(x)));
+  const cellNoted = [game.selected, ...game.extra].some(shown);
   const message = making ?? (done ? 'Solved. Every digit is right.'
     : game.checked ? (game.wrong.length ? `${game.wrong.length} wrong digit${game.wrong.length === 1 ? '' : 's'}, underlined on the board.` : filled ? 'No mistakes so far.' : 'Nothing is placed yet.')
     : bad.cells.size ? 'A digit repeats in its row or column.'
@@ -231,7 +231,7 @@ export default function App() {
         <div className="under">
         <p className={`status ${done ? 'good' : ''} ${game.wrong.length || bad.cells.size || bad.cages.size ? 'bad' : ''}`} role="status">{message}</p>
         {isWide && <>
-          <button type="button" className="btn small" title="Undo brings them back" disabled={!cageNoted} onClick={() => dispatch({ type: 'wipe', what: 'cage' })}>Clear cage notes</button>
+          <button type="button" className="btn small" title="Undo brings them back" disabled={!cellNoted} onClick={() => dispatch({ type: 'wipe', what: 'cell' })}>Clear cell notes</button>
           <button type="button" className="btn small" title="Undo brings them back" disabled={!noted} onClick={() => dispatch({ type: 'wipe', what: 'notes' })}>Clear all notes</button>
           <button type="button" className="btn small" title="Clears every digit and note. Undo brings them back" disabled={!noted && !filled} onClick={() => dispatch({ type: 'wipe', what: 'all' })}>Start over</button>
         </>}

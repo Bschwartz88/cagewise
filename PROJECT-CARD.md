@@ -4,7 +4,7 @@
 - Status: testing
 - Purpose: Number-cage puzzles from 7x7 to 9x9 for Chrome and iPhone, with a coach that proves each move and warns when one is a guess. A Claude skill explains the proofs in plain words.
 - Built with: Claude Code, 22 Dec 2026
-- Last updated: 25 Dec 2026, Claude Code, start steps in the coach guide fixed (not published yet); Chrome connection still untested
+- Last updated: 25 Dec 2026, Claude Code, "Clear cell notes" replaces "Clear cage notes" (not published yet); coaching skill tested in Chrome
 - Runtime: node
 - Environment: node_modules (plus a private WebKit for tests in .browsers)
 - Start: _Launchers\Cagewise.bat (opens the published site in Chrome); on the iPhone, the same GitHub Pages address

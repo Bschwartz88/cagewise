@@ -33,12 +33,15 @@ describe('clearing', () => {
       expect([g.values[0], g.notes[0]]).toEqual([0, noted.notes[0]]);
     }
   });
-  it('clears one cage, all notes, or everything, and undo restores it', () => {
+  it('clears the selected cells, all notes, or everything, and undo restores it', () => {
     const [one, two] = p.cages.filter((c) => c.cells.length > 1);
     const start: Game = { ...newGame(p), selected: one.cells[0], notes: p.solution.map(() => 6), values: p.solution.map((d, i) => (i === two.cells[0] ? d : 0)) };
-    const cage = play(start, { type: 'wipe', what: 'cage' });
-    expect(cage.notes.flatMap((m, i) => (m ? [] : [i]))).toEqual([...one.cells].sort((x, y) => x - y));
-    const notes = play(cage, { type: 'wipe', what: 'notes' });
+    const emptied = (g: Game) => g.notes.flatMap((m, i) => (m ? [] : [i]));
+    const cell = play(start, { type: 'wipe', what: 'cell' });
+    expect(emptied(cell)).toEqual([one.cells[0]]);
+    const several = play({ ...start, extra: [one.cells[1]] }, { type: 'wipe', what: 'cell' });
+    expect(emptied(several)).toEqual([one.cells[0], one.cells[1]].sort((x, y) => x - y));
+    const notes = play(cell, { type: 'wipe', what: 'notes' });
     expect([notes.notes.some(Boolean), notes.values.some(Boolean)]).toEqual([false, true]);
     const all = play(start, { type: 'wipe', what: 'all' });
     expect([...all.notes, ...all.values].some(Boolean)).toBe(false);
