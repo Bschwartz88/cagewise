@@ -2,7 +2,13 @@
 
 Newest section first. Write each section for an AI that has never seen this project. Rules: `Projects\PROJECT-STANDARD.md`.
 
-## 25 Dec 2026, Claude Code: Claude explains the coach, whole-cage odds gone, published. Start here
+## 25 Dec 2026, Claude Code: guide's start steps fixed, not published. Start here
+- State: only `docs/COACH-GUIDE.md` and these notes changed, committed locally. Pushing republishes the site, so ask first. The section below still describes the app.
+- What went wrong: the owner typed `/cagewise-coach open a game for me` and got an error about arguments. Claude had been started in `Personal`, one folder up, and the skill is found only when Claude starts in `Cagewise`. Checked by running the command from both folders: unknown in the first, loaded in the second. The skill and its link are fine.
+- Now: the guide gives the exact `cd` command, uses `claude --chrome` (small c; `--Chrome` is refused), and has a short "If something goes wrong" part.
+- **Still not tested: the skill in the owner's own Chrome.** The extension is installed in two Chrome profiles, but neither was connected on 25 Dec 2026, with Chrome open. The cause isn't known. Next: the owner checks the sign-in and restarts Chrome, then follow "Not tested" in the section below.
+
+## 25 Dec 2026, Claude Code: Claude explains the coach, whole-cage odds gone, published
 - State: everything is live. The published code is `1120317`; its workflow passed, and `scripts/live.mjs` passed on the live site in Chrome and a simulated iPhone. 83 unit and 61 browser tests pass. This push also published the harder levels and the cell test from 23 Dec. Later commits change only the guide and these notes.
 - Why: the owner wants the coach's reasoning in plain language, not a series of equations. The focus is desktop Chrome; mobile comes later.
 - Removed at the owner's request: "Odds for the whole cage", the "leans toward" verdict and "Pencil-mark odds". Cages that used to lean now show the guess warning. "Odds for each cell" stays.

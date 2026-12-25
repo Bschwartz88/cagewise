@@ -8,15 +8,23 @@ Step by step, from opening Claude to the end of a game. This covers the coach, n
 3. Restart Chrome.
 
 ## Start a session
-1. Open Chrome.
-2. Open a terminal in the Cagewise folder.
-3. Type `claude` and press Enter.
-4. Type `/chrome` and check that it says Chrome is connected.
-5. Type `/cagewise-coach open a game for me`.
+1. Open Chrome, in the profile where you installed the Claude extension.
+2. Open a new terminal (PowerShell) and go to the Cagewise folder. The coach command exists only when Claude starts there:
+   ```
+   cd "$HOME\Documents\Claude\Projects\Personal\Cagewise"
+   ```
+   If your copy is somewhere else, use that folder.
+3. Type `claude --chrome` and press Enter. Use a small c: `--Chrome` gives an error.
+4. Type `/chrome` and check that it says Chrome is connected. If it doesn't, see "If something goes wrong" below.
+5. Type `/cagewise-coach open a game for me`. This loads the skill too, so there is nothing to load first.
 6. If Chrome asks whether Claude may use the site, allow it.
 7. Choose a size and level in the tab Claude opened, and press **Start puzzle**.
 8. Play in that tab. Every tab has its own game, so Claude can't see one you start somewhere else.
 9. Put the Claude window beside Chrome, so you can ask without losing sight of the board.
+
+### If something goes wrong
+- **`/cagewise-coach` is unknown, or you get an error about its arguments:** Claude was started in another folder. Type `/exit`, then start again from step 2.
+- **Chrome isn't connected:** click the Claude icon in Chrome and check that you're signed in with the same account as Claude Code. Then restart Chrome, type `/exit` in Claude, and start again from step 1.
 
 ## On each move
 1. Click the cell you want to work on.
