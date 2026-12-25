@@ -14,7 +14,7 @@
 - Internet: hosted on GitHub Pages; the game itself makes no calls once loaded
 - Tests: npm test
 - Git: public GitHub repo (nothing personal may go in it)
-- Docs: HANDOFF.md, AGENTS.md, docs/DESIGN.md, BRIEF.md, README.md
+- Docs: HANDOFF.md, AGENTS.md, docs/DESIGN.md, docs/COACH-GUIDE.md, BRIEF.md, README.md
 - Check row: Cagewise (scripts)
 - Dashboard name: Cagewise
 - Registered: 22 Dec 2026 (built to this standard)

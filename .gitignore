@@ -40,3 +40,6 @@ playwright-report/
 *feedback*.md
 *code-review*.md
 *.tsbuildinfo
+
+# A link to .agents/skills, which holds the only copy
+/.claude/
